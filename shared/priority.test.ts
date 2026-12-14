@@ -30,7 +30,10 @@ describe('computePriority', () => {
     expect(open(1, '2030-01-01')!.score).toBe(0);
   });
 
-  it('returns null for completed orders', () => {
-    expect(computePriority({ quantity: 500, dueDate: TODAY, status: 'completed' }, TODAY)).toBeNull();
+  it('returns null for closed orders and scores every open status', () => {
+    for (const status of ['completed', 'rejected', 'cancelled'] as const) {
+      expect(computePriority({ quantity: 500, dueDate: TODAY, status }, TODAY)).toBeNull();
+    }
+    expect(computePriority({ quantity: 500, dueDate: TODAY, status: 'on_hold' }, TODAY)?.score).toBeGreaterThan(0);
   });
 });
