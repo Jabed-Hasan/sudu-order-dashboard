@@ -106,4 +106,12 @@ describe('loadConfig', () => {
   it('rejects an invalid plant time zone', () => {
     expect(() => loadConfig({ PLANT_TIME_ZONE: 'Mars/Olympus' })).toThrow(/time zone/);
   });
+
+  it('reads a database CA certificate, including one pasted with literal \\n line breaks', () => {
+    const pem = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
+    expect(loadConfig({ DATABASE_CA: pem.replace(/\n/g, '\\n') }).database.ca).toBe(pem);
+    expect(loadConfig({ DATABASE_CA: `${pem}\n` }).database.ca).toBe(pem);
+    expect(loadConfig({ DATABASE_CA: '  ' }).database.ca).toBeUndefined();
+    expect(loadConfig({}).database.ca).toBeUndefined();
+  });
 });

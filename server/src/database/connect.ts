@@ -11,7 +11,7 @@ export const LOCAL_DATA_DIR = '.data/pglite';
 export async function connectLocal(config: AppConfig): Promise<{ db: Db; description: string }> {
   if (config.database.url) {
     const host = new URL(config.database.url).hostname;
-    return { db: createPgDb(config.database.url, { ssl: config.database.ssl }), description: `PostgreSQL at ${host}` };
+    return { db: createPgDb(config.database.url, { ssl: config.database.ssl, ca: config.database.ca }), description: `PostgreSQL at ${host}` };
   }
   const { createPgliteDb } = await import('./pglite.js');
   return { db: await createPgliteDb(LOCAL_DATA_DIR), description: `embedded PostgreSQL (PGlite) in ${LOCAL_DATA_DIR}/` };

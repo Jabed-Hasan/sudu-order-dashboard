@@ -7,6 +7,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.url().optional(),
   DATABASE_SSL: z.enum(['verify', 'no-verify', 'disable']).optional(),
+  /** PEM certificate of a private CA the database uses (Supabase, RDS). Literal \n sequences are accepted. */
+  DATABASE_CA: z.string().optional(),
   JWT_SECRET: z.string().optional(),
   JWT_EXPIRES_IN: z.coerce.number().int().min(60).max(86_400).default(3600),
   PLANT_TIME_ZONE: z.string().default('UTC'),
@@ -17,7 +19,7 @@ const envSchema = z.object({
 export interface AppConfig {
   env: 'development' | 'test' | 'production';
   port: number;
-  database: { url?: string; ssl?: 'verify' | 'no-verify' | 'disable' };
+  database: { url?: string; ssl?: 'verify' | 'no-verify' | 'disable'; ca?: string };
   jwt: { secret: string; expiresInSeconds: number };
   auth: { loginRateLimit: number };
   /** The plant's IANA time zone; decides what "today", "overdue" and "due this week" mean. */
@@ -52,7 +54,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     env: env.NODE_ENV,
     port: env.PORT,
-    database: { url: env.DATABASE_URL, ssl: env.DATABASE_SSL },
+    database: { url: env.DATABASE_URL, ssl: env.DATABASE_SSL, ca: env.DATABASE_CA?.replace(/\\n/g, '\n').trim() || undefined },
     jwt: { secret, expiresInSeconds: env.JWT_EXPIRES_IN },
     auth: { loginRateLimit: env.LOGIN_RATE_LIMIT },
     plantTimeZone: env.PLANT_TIME_ZONE,

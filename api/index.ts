@@ -12,6 +12,6 @@ if (!config.database.url) {
   throw new Error('DATABASE_URL is not set. Add it in Vercel → Project → Settings → Environment Variables.');
 }
 
-database.connect(createPgDb(config.database.url, { ssl: config.database.ssl, maxConnections: 3 }));
+database.connect(createPgDb(config.database.url, { ssl: config.database.ssl, ca: config.database.ca, maxConnections: 3 }));
 
 export default app;

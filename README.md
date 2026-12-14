@@ -100,7 +100,7 @@ To use your own PostgreSQL instead, set `DATABASE_URL` in `.env` (copy `.env.exa
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (watch mode) + dashboard with hot reload |
-| `npm test` | All 102 tests (API, shared rules, components, store) |
+| `npm test` | All 103 tests (API, shared rules, components, store) |
 | `npm run typecheck` | TypeScript checks for server and client |
 | `npm run build` | Typecheck the client and build it into `dist/` |
 | `npm run db:migrate` | Create or update the schema in the target database |
@@ -115,6 +115,7 @@ All variables are optional locally. See `.env.example`.
 |---|---|---|
 | `DATABASE_URL` | embedded PGlite | PostgreSQL connection string. **Required on Vercel.** |
 | `DATABASE_SSL` | `verify` for remote hosts | `verify`, `no-verify` (e.g. RDS without its CA bundle) or `disable` (local only) |
+| `DATABASE_CA` | unset | PEM certificate of the database's CA when it is not a public one (Supabase, RDS); certificates are still verified |
 | `JWT_SECRET` | dev-only value | **Required in production**, at least 32 characters. The API refuses to start without it. |
 | `JWT_EXPIRES_IN` | `3600` | Session length in seconds |
 | `PLANT_TIME_ZONE` | `UTC` | IANA time zone that decides "today", "overdue" and "due this week" |
@@ -137,9 +138,12 @@ One Vercel project serves both halves: Vite builds the dashboard into `dist/`, a
    - `DATABASE_URL`: the connection string
    - `JWT_SECRET`: generate with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
    - `PLANT_TIME_ZONE`: for example `Asia/Kuala_Lumpur`
+   - `DATABASE_CA`: only for Supabase or RDS (see below)
 5. **Deploy**, then check `https://<your-app>.vercel.app/api/v1/health`. It answers `{"success":true,…,"data":{"status":"ok"}}` when the database is reachable.
 
-**Amazon RDS:** make the instance reachable from Vercel (Vercel uses dynamic IPs, so this usually means a public endpoint with a strong password and TLS). Set `DATABASE_SSL=no-verify`, or keep `verify` and trust the Amazon RDS CA. Serverless functions open many short-lived connections, so put **RDS Proxy** in front of the database. Each function instance already caps its own pool at 3 connections.
+**Supabase:** use the **Transaction pooler** connection string (port 6543). Supabase signs its certificates with its own CA, which Node does not trust by default, so the connection fails with `SELF_SIGNED_CERT_IN_CHAIN`. Download the certificate (Project Settings → Database → SSL Configuration) and set its contents as `DATABASE_CA`, both in Vercel and when running `db:migrate` and `db:seed`. Certificates are still fully verified.
+
+**Amazon RDS:** make the instance reachable from Vercel (Vercel uses dynamic IPs, so this usually means a public endpoint with a strong password and TLS). Keep `DATABASE_SSL=verify` and set `DATABASE_CA` to the Amazon RDS CA bundle for your region. Serverless functions open many short-lived connections, so put **RDS Proxy** in front of the database. Each function instance already caps its own pool at 3 connections.
 
 ## Architecture
 
@@ -584,12 +588,12 @@ A trained model could replace the formula later behind the same `priority` field
 
 ## Testing strategy
 
-**102 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
+**103 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
 
 | Level | What | Files | Count |
 |---|---|---|---|
 | Unit: shared rules | Validation messages and limits, the seven-status life cycle and which moves need a reason, the update schema, list filters and defaults, date helpers, priority formula examples and edge cases | `shared/*.test.ts` | 28 |
-| Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, the change marker for live updates, 404s, security headers | `server/test/*.test.ts` | 49 |
+| Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, the change marker for live updates, configuration checks, 404s, security headers | `server/test/*.test.ts` | 50 |
 | Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors; the store message when a status change takes an order out of the current view; live updates reload only when something changed | `client/test/*.test.ts` | 25 |
 
 Principles:
@@ -693,5 +697,5 @@ Today a production manager often keeps orders in spreadsheets, emails and whiteb
 | Themes | "Add a light theme modelled on the SuDu operations screens and make it the default. Keep dark mode as an option, softened for readability, with the user's choice remembered." | Both themes share one set of tokens; checked for contrast. |
 | Chart readability | "Improve the 14-day chart: use the full card height, place each count directly above its bar, add guide lines and separate the overdue column." | Re-checked in both themes. |
 | Sign-in experience | "Make the demo accounts the most visible part of the sign-in page: large buttons that sign in with one click and state what each role can do." | One-click sign-in for manager, planner and viewer. |
-| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 102 tests; CI on every push. |
+| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 103 tests; CI on every push. |
 | Documentation | "Write the README: setup, configuration, deployment, architecture, data model, API reference, testing strategy, scalability and the path to microservices, assumptions, a summary for non-technical stakeholders, and this log." | This file. |
