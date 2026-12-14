@@ -107,7 +107,7 @@ function onDrop(event: DragEvent, status: OrderStatus) {
           <button type="button" class="po" :aria-label="`Open ${order.orderNo}`" @click="emit('open', order)">
             <span v-for="(part, i) in highlight(order.orderNo, searchTerm)" :key="i" :class="{ mk: part.match }">{{ part.text }}</span>
           </button>
-          <PriorityMeter :priority="order.priority" />
+          <PriorityMeter :priority="order.priority" compact />
         </div>
         <p class="kp">
           <span v-for="(part, i) in highlight(order.productName, searchTerm)" :key="i" :class="{ mk: part.match }">{{ part.text }}</span>
