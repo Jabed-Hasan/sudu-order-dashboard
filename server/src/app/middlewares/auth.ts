@@ -27,7 +27,7 @@ const auth =
     }
 
     if (allowedRoles.length && !allowedRoles.includes(req.user.role)) {
-      throw ApiError.forbidden(`Your role (${req.user.role}) can view orders but not change them.`);
+      throw ApiError.forbidden(`Your role (${req.user.role}) is not allowed to do this. It needs: ${allowedRoles.join(' or ')}.`);
     }
     next();
   };

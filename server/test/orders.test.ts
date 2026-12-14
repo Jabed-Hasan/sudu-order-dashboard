@@ -85,7 +85,9 @@ describe('authorization by role', () => {
     const order = await createOrder();
     const planner = await authAs('planner');
     expect((await request(app).patch(`/api/v1/orders/${order.id}`).set(planner).send({ quantity: 10, version: 1 })).status).toBe(200);
-    expect((await request(app).delete(`/api/v1/orders/${order.id}`).set(planner)).status).toBe(403);
+    const refused = await request(app).delete(`/api/v1/orders/${order.id}`).set(planner);
+    expect(refused.status).toBe(403);
+    expect(refused.body.message).toBe('Your role (planner) is not allowed to do this. It needs: manager.');
     expect((await request(app).delete(`/api/v1/orders/${order.id}`).set(await authAs('manager'))).status).toBe(200);
   });
 
