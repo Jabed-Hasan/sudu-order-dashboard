@@ -19,11 +19,17 @@ export default defineConfig({
       },
       {
         plugins: [vue()],
-        resolve: { alias: { '@shared': fileURLToPath(new URL('./shared', import.meta.url)) } },
+        resolve: {
+          alias: {
+            '@': fileURLToPath(new URL('./client/src', import.meta.url)),
+            '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
+          },
+        },
         test: {
           name: 'client',
           environment: 'jsdom',
           include: ['client/**/*.test.ts'],
+          setupFiles: ['client/test/setup.ts'],
         },
       },
     ],
