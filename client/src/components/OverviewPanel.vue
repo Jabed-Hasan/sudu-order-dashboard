@@ -54,19 +54,35 @@ const total = (counts: OpenStatusCounts) => OPEN_STATUSES.reduce((sum, key) => s
 const describe = (counts: OpenStatusCounts) =>
   OPEN_STATUSES.filter((key) => counts[key]).map((key) => `${counts[key]} ${STATUS_LABELS[key].toLowerCase()}`).join(', ') || 'no open orders';
 
+/** The tallest column sets the scale; every column shares it so heights compare across days. */
+const scaleMax = computed(() => {
+  const s = summary.value;
+  if (!s) return 1;
+  return Math.max(1, total(s.dueSoon.overdue), ...s.dueSoon.days.map((day) => total(day.counts)));
+});
+
+/** Guide lines: one per order while the scale is small, otherwise four evenly spaced. */
+const ticks = computed(() => {
+  const max = scaleMax.value;
+  const values = max <= 6 ? Array.from({ length: max }, (_, i) => i + 1) : [1, 2, 3, 4].map((i) => Math.round((max * i) / 4));
+  return values.map((value) => ({ value, bottom: (value / max) * 100 }));
+});
+
 const bars = computed(() => {
   const s = summary.value;
   if (!s) return [];
   const columns = [{ key: 'late', counts: s.dueSoon.overdue }, ...s.dueSoon.days.map((day) => ({ key: day.date, counts: day.counts }))];
-  const max = Math.max(1, ...columns.map((column) => total(column.counts)));
   return columns.map((column, index) => {
     const late = index === 0;
+    const count = total(column.counts);
     return {
       key: column.key,
-      total: total(column.counts),
+      total: count,
+      // The empty space above a column grows with what it lacks, so its count label sits right on top of it.
+      gap: scaleMax.value - count,
       late,
       today: index === 1,
-      segments: OPEN_STATUSES.map((key) => ({ key, height: (column.counts[key] / max) * 100 })),
+      segments: OPEN_STATUSES.filter((key) => column.counts[key]).map((key) => ({ key, size: column.counts[key] })),
       top: late ? 'Late' : index === 1 ? 'Today' : dayOfMonth(column.key),
       bottom: late ? 'overdue' : formatWeekday(column.key),
       label: `${late ? 'Overdue' : formatShort(column.key)}: ${describe(column.counts)}. Select to filter.`,
@@ -112,21 +128,31 @@ const mix = computed(() => {
             <span v-for="key in OPEN_STATUSES" :key="key" class="key"><i class="dot" :class="key"></i>{{ STATUS_LABELS[key] }}</span>
           </p>
         </div>
-        <div class="bars" role="group" aria-label="Open orders by due date. Select a day to filter the list">
-          <button
-            v-for="bar in bars"
-            :key="bar.key"
-            type="button"
-            class="bar"
-            :class="{ late: bar.late, today: bar.today, on: store.query.day === bar.key }"
-            :aria-pressed="store.query.day === bar.key"
-            :aria-label="bar.label"
-            @click="store.setDay(bar.key)"
-          >
-            <span class="n">{{ bar.total || '' }}</span>
-            <span class="stk"><span class="base"></span><i v-for="segment in bar.segments" :key="segment.key" :class="segment.key" :style="{ height: `${segment.height}%` }"></i></span>
-            <span class="dl"><b>{{ bar.top }}</b>{{ bar.bottom }}</span>
-          </button>
+        <div class="plot">
+          <div class="guides" aria-hidden="true">
+            <i v-for="tick in ticks" :key="tick.value" :style="{ bottom: `${tick.bottom}%` }"></i>
+          </div>
+          <div class="bars" role="group" aria-label="Open orders by due date. Select a day to filter the list">
+            <button
+              v-for="bar in bars"
+              :key="bar.key"
+              type="button"
+              class="bar"
+              :class="{ late: bar.late, today: bar.today, on: store.query.day === bar.key }"
+              :aria-pressed="store.query.day === bar.key"
+              :aria-label="bar.label"
+              @click="store.setDay(bar.key)"
+            >
+              <span class="bcol">
+                <span class="gap" :style="{ flexGrow: bar.gap }"></span>
+                <span class="n">{{ bar.total || '' }}</span>
+                <span class="stk" :style="{ flexGrow: bar.total }">
+                  <i v-for="segment in bar.segments" :key="segment.key" :class="segment.key" :style="{ flexGrow: segment.size }"></i>
+                </span>
+              </span>
+              <span class="dl"><b>{{ bar.top }}</b>{{ bar.bottom }}</span>
+            </button>
+          </div>
         </div>
       </div>
 
