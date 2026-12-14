@@ -1,35 +1,12 @@
-/* Glossy black: black app frame with one green edge, icon rail, plain tabs.
+/* Two themes on one set of tokens. Light is the default, after the SuDu operations screens:
+   white panels on a pale grey page, thin grey rules, dark teal for actions, tinted status badges.
+   Dark is a soft charcoal version of the same layout, chosen in the header and remembered.
    Type: Roboto for UI text; Roboto Mono only where values are codes (order numbers).
-   Colour: near-black neutrals; green #3ee39e is reserved for primary buttons, the frame edge, the current tab and focus.
-   Gloss: a 1px light top edge on panels instead of gradients.
-   Colour hues appear only as order status and lateness, never as decoration.
-   Drawers and dialogs sit on a raised surface with a visible edge, so they separate from the black page.
+   Colour hues appear only as order status and lateness, never as decoration. Status hues are
+   darkened for text in light mode, with separate mid-tone fills (--*-f) for bars and dots.
+   Drawers and dialogs sit on a raised surface with a visible edge over a dimmed page.
    Radii: 4px badges, 6px controls, 8px panels. Shadow only on things that float above the page. */
-:root{color-scheme:dark;
---bg:#000;--frame:#080a09;--surface:#0e1110;--surface2:#151917;--hover:#171b19;--tab:#10291d;
---ink:#e7ebe9;--muted:#9aa39e;--faint:#626a66;
---line:#252a28;--line2:#1b1f1d;--gloss:inset 0 1px 0 rgb(255 255 255/.05);
---acc:#3ee39e;--acc-h:#2fd48d;--acc-ink:#05291b;
---blue:#72c6ee;--blue-bg:#0c2230;--blue-bd:#2a6a8a;
---brown:#efc163;--brown-bg:#261e0c;--brown-bd:#80641f;
---done:#5fe0a8;--done-bg:#0c2a1e;--done-bd:#2a7a58;
---mag:#ff7084;--mag-bg:#2b1117;--mag-bd:#7a2c3a;
---hold:#ff9f5a;--hold-bg:#2a170a;--hold-bd:#8a4b1f;
---qc:#b9a3ff;--qc-bg:#1b1630;--qc-bd:#56478f;
---cxl:#8d9591;--cxl-bd:#3a413d;
---raised:#171c1a;--edge:#343b37;--well:#0c0f0e;
---r1:4px;--r2:6px;--r3:8px;
---float:0 18px 44px rgb(0 0 0/.7),0 0 0 1px #2a302d,inset 0 1px 0 rgb(255 255 255/.05);--rail:72px;
---strong:#fff;--soft:#cfd4d1;--th-ink:#e2e6e4;--th-bg:#1d2220;--ctl:#2c322f;--ctl-h:#3a413d;
---rail-bg:#000;--rail-on:#171b19;--sel:#13201a;--mark:#5a4a14;--mark-ink:#fff;--drop:#121815;--scrim:rgb(0 0 0/.74);
---edge-frame:rgb(62 227 158/.8);--frame-gloss:inset 0 1px 0 rgb(255 255 255/.06);--btn-gloss:inset 0 1px 0 rgb(255 255 255/.35);
---dark-bg:var(--surface2);--dark-bd:#3a413d;--dark-ink:#fff;--dark-h:var(--hover);
---bulk-bg:var(--tab);--bulk-ink:#fff;--bulk-bd:#2f4a3c;--bulk-line:var(--done-bd);--alert-bd:#5a2430;
---toast:#1b201e;--toast-ink:#e7ebe9;--mag-ink:#2b0a10;--mag-h:#ff8597;--link:var(--ink)}
-/* Light theme, after the SuDu operations screens: white panels on a pale grey page, thin grey rules,
-   dark teal for actions, tinted status badges. Status hues are darkened for text contrast,
-   with separate mid-tone fills (--*-f) for bars and dots. */
-:root[data-theme=light]{color-scheme:light;
+:root{color-scheme:light;--r1:4px;--r2:6px;--r3:8px;--rail:72px;
 --bg:#e6eae8;--frame:#f5f7f6;--surface:#fff;--surface2:#fff;--hover:#eef2f0;--tab:#e1eee9;
 --ink:#1c2422;--muted:#56615d;--faint:#6f7975;
 --line:#dce1df;--line2:#e9edeb;--gloss:none;
@@ -46,10 +23,31 @@
 --float:0 18px 44px rgb(16 24 22/.16),0 0 0 1px #d3d9d6;
 --strong:#111a17;--soft:#3c4643;--th-ink:#2a3330;--th-bg:#f4f6f5;--ctl:#cfd5d2;--ctl-h:#a9b1ad;
 --rail-bg:#fff;--rail-on:#e1eee9;--sel:#eaf5f0;--mark:#fde68a;--mark-ink:#1c2422;--drop:#eef7f2;--scrim:rgb(20 28 26/.38);
---edge-frame:#d3d9d6;--frame-gloss:none;--btn-gloss:none;
+--edge-frame:#d3d9d6;--frame-gloss:none;--btn-gloss:none;--grid:#e3e8e6;
 --dark-bg:#2e5e56;--dark-bd:#2e5e56;--dark-ink:#fff;--dark-h:#244b45;
 --bulk-bg:#2e5e56;--bulk-ink:#fff;--bulk-bd:#6f9890;--bulk-line:#2e5e56;--alert-bd:#eea3ae;
 --toast:#1f2a27;--toast-ink:#eef2f0;--mag-ink:#fff;--mag-h:#9c1d31;--link:#1b6a9e}
+:root[data-theme=dark]{color-scheme:dark;
+--bg:#0d1012;--frame:#121618;--surface:#181d20;--surface2:#1f2529;--hover:#242b2f;--tab:#1c3832;
+--ink:#e6ebe9;--muted:#9ba5a1;--faint:#7a8480;
+--line:#2b3236;--line2:#232a2e;--gloss:none;
+--acc:#4fd1a5;--acc-h:#3fbf94;--acc-ink:#062a1f;
+--blue:#7cc4ee;--blue-bg:#13283a;--blue-bd:#2f6687;
+--brown:#efc163;--brown-bg:#2a2412;--brown-bd:#7d6426;
+--done:#6be0b0;--done-bg:#122c23;--done-bd:#2d7a5c;
+--mag:#ff8393;--mag-bg:#33181e;--mag-bd:#82394a;
+--hold:#ffa766;--hold-bg:#2f1f12;--hold-bd:#8a5226;
+--qc:#bfaaff;--qc-bg:#221d3a;--qc-bd:#5a4c93;
+--cxl:#9aa3a0;--cxl-bd:#424a4e;
+--brown-f:#d8a845;--blue-f:#4ba6dc;--done-f:#3cbf8c;--mag-f:#e65b70;--hold-f:#ee8a45;--qc-f:#9d86ec;--cxl-f:#6f7874;
+--raised:#1d2326;--edge:#3a4347;--well:#14191b;
+--float:0 18px 44px rgb(0 0 0/.55),0 0 0 1px #343c40;
+--strong:#fff;--soft:#cbd3d0;--th-ink:#dfe5e3;--th-bg:#1d2327;--ctl:#343c40;--ctl-h:#4a5357;
+--rail-bg:#101416;--rail-on:#1c3832;--sel:#17302a;--mark:#5a4a14;--mark-ink:#fff;--drop:#16261f;--scrim:rgb(0 0 0/.6);
+--edge-frame:#2b3236;--frame-gloss:none;--btn-gloss:none;--grid:#20272a;
+--dark-bg:#2a6b5f;--dark-bd:#2a6b5f;--dark-ink:#fff;--dark-h:#327a6d;
+--bulk-bg:#1c3832;--bulk-ink:#fff;--bulk-bd:#3f6f65;--bulk-line:#2d7a5c;--alert-bd:#82394a;
+--toast:#262d31;--toast-ink:#eef2f0;--mag-ink:#2b0a10;--mag-h:#ff9aa7;--link:#7cc4ee}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 Roboto,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
