@@ -72,17 +72,25 @@ const bars = computed(() => {
   const s = summary.value;
   if (!s) return [];
   const columns = [{ key: 'late', counts: s.dueSoon.overdue }, ...s.dueSoon.days.map((day) => ({ key: day.date, counts: day.counts }))];
+  const last = columns.length - 1;
   return columns.map((column, index) => {
     const late = index === 0;
     const count = total(column.counts);
+    const weekday = late ? -1 : new Date(`${column.key}T00:00:00Z`).getUTCDay();
     return {
       key: column.key,
+      index,
       total: count,
       // The empty space above a column grows with what it lacks, so its count label sits right on top of it.
       gap: scaleMax.value - count,
       late,
       today: index === 1,
       segments: OPEN_STATUSES.filter((key) => column.counts[key]).map((key) => ({ key, size: column.counts[key] })),
+      weekend: weekday === 0 || weekday === 6,
+      // The breakdown card opens toward the middle, so it never leaves the chart.
+      align: index < 2 ? 'start' : index > last - 2 ? 'end' : 'mid',
+      title: late ? 'Overdue' : `${index === 1 ? 'Today, ' : ''}${formatShort(column.key)}`,
+      rows: OPEN_STATUSES.filter((key) => column.counts[key]).map((key) => ({ key, label: STATUS_LABELS[key], count: column.counts[key] })),
       top: late ? 'Late' : index === 1 ? 'Today' : dayOfMonth(column.key),
       bottom: late ? 'overdue' : formatWeekday(column.key),
       label: `${late ? 'Overdue' : formatShort(column.key)}: ${describe(column.counts)}. Select to filter.`,
@@ -130,7 +138,8 @@ const mix = computed(() => {
         </div>
         <div class="plot">
           <div class="guides" aria-hidden="true">
-            <i v-for="tick in ticks" :key="tick.value" :style="{ bottom: `${tick.bottom}%` }"></i>
+            <i v-for="tick in ticks" :key="tick.value" :style="{ bottom: `${tick.bottom}%` }"><span>{{ tick.value }}</span></i>
+            <i class="base"><span>0</span></i>
           </div>
           <div class="bars" role="group" aria-label="Open orders by due date. Select a day to filter the list">
             <button
@@ -138,12 +147,14 @@ const mix = computed(() => {
               :key="bar.key"
               type="button"
               class="bar"
-              :class="{ late: bar.late, today: bar.today, on: store.query.day === bar.key }"
+              :class="[`tip-${bar.align}`, { late: bar.late, today: bar.today, weekend: bar.weekend, on: store.query.day === bar.key }]"
+              :style="{ '--i': bar.index }"
               :aria-pressed="store.query.day === bar.key"
               :aria-label="bar.label"
               @click="store.setDay(bar.key)"
             >
               <span class="bcol">
+                <span class="track" aria-hidden="true"></span>
                 <span class="gap" :style="{ flexGrow: bar.gap }"></span>
                 <span class="n">{{ bar.total || '' }}</span>
                 <span class="stk" :style="{ flexGrow: bar.total }">
@@ -151,6 +162,12 @@ const mix = computed(() => {
                 </span>
               </span>
               <span class="dl"><b>{{ bar.top }}</b>{{ bar.bottom }}</span>
+              <span class="tip" aria-hidden="true">
+                <b>{{ bar.title }}</b>
+                <span v-for="row in bar.rows" :key="row.key" class="tr"><i class="dot" :class="row.key"></i>{{ row.label }}<em>{{ row.count }}</em></span>
+                <span v-if="bar.total" class="tr sum">Open orders<em>{{ bar.total }}</em></span>
+                <span v-else class="tr none">No open orders due</span>
+              </span>
             </button>
           </div>
         </div>

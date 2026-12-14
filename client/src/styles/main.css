@@ -23,7 +23,7 @@
 --float:0 18px 44px rgb(16 24 22/.16),0 0 0 1px #d3d9d6;
 --strong:#111a17;--soft:#3c4643;--th-ink:#2a3330;--th-bg:#f4f6f5;--ctl:#cfd5d2;--ctl-h:#a9b1ad;
 --rail-bg:#fff;--rail-on:#e1eee9;--sel:#eaf5f0;--mark:#fde68a;--mark-ink:#1c2422;--drop:#eef7f2;--scrim:rgb(20 28 26/.38);
---edge-frame:#d3d9d6;--frame-gloss:none;--btn-gloss:none;--grid:#e3e8e6;
+--edge-frame:#d3d9d6;--frame-gloss:none;--btn-gloss:none;--grid:#e3e8e6;--track:#f2f5f4;
 --dark-bg:#2e5e56;--dark-bd:#2e5e56;--dark-ink:#fff;--dark-h:#244b45;
 --bulk-bg:#2e5e56;--bulk-ink:#fff;--bulk-bd:#6f9890;--bulk-line:#2e5e56;--alert-bd:#eea3ae;
 --toast:#1f2a27;--toast-ink:#eef2f0;--mag-ink:#fff;--mag-h:#9c1d31;--link:#1b6a9e}
@@ -44,7 +44,7 @@
 --float:0 18px 44px rgb(0 0 0/.55),0 0 0 1px #343c40;
 --strong:#fff;--soft:#cbd3d0;--th-ink:#dfe5e3;--th-bg:#1d2327;--ctl:#343c40;--ctl-h:#4a5357;
 --rail-bg:#101416;--rail-on:#1c3832;--sel:#17302a;--mark:#5a4a14;--mark-ink:#fff;--drop:#16261f;--scrim:rgb(0 0 0/.6);
---edge-frame:#2b3236;--frame-gloss:none;--btn-gloss:none;--grid:#20272a;
+--edge-frame:#2b3236;--frame-gloss:none;--btn-gloss:none;--grid:#262e31;--track:#20272a;
 --dark-bg:#2a6b5f;--dark-bd:#2a6b5f;--dark-ink:#fff;--dark-h:#327a6d;
 --bulk-bg:#1c3832;--bulk-ink:#fff;--bulk-bd:#3f6f65;--bulk-line:#2d7a5c;--alert-bd:#82394a;
 --toast:#262d31;--toast-ink:#eef2f0;--mag-ink:#2b0a10;--mag-h:#ff9aa7;--link:#7cc4ee}
@@ -138,26 +138,48 @@ kbd{font-family:"Roboto Mono",monospace;font-size:11px;line-height:1;border:1px 
 .key{display:inline-flex;align-items:center;gap:6px;margin-left:10px}
 .key i{width:9px;height:9px;border-radius:2px;display:inline-block}
 .chart{display:flex;flex-direction:column}
-.plot{flex:1;min-height:230px;position:relative;display:flex;margin-top:6px}
-/* Guide lines span the scaled region: below the count label row (4px pad + 18px), above the day labels (36px + 6px). */
-.guides{position:absolute;inset:22px 0 42px;border-bottom:1px solid var(--line);pointer-events:none}
-.guides i{position:absolute;left:0;right:0;border-top:1px solid var(--grid)}
-.bars{flex:1;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;position:relative}
-.bar{background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;gap:6px;border-radius:var(--r2);color:var(--ink)}
-.bar:hover{background:var(--hover)}
-.bar.on{background:var(--line2);box-shadow:inset 0 0 0 1px var(--line)}
-.bar.late{box-shadow:1px 0 0 var(--line)}
-.bar.late.on{box-shadow:inset 0 0 0 1px var(--line)}
-.bcol{flex:1;display:flex;flex-direction:column;align-items:center;padding-top:4px;min-height:0}
+/* Due-date chart. Each day is a column with a faint full-height track, so a bar reads against the
+   whole scale. Today and Late sit on tinted bands; weekends are quieter. The scale is on the left.
+   Hovering or focusing a day shows its breakdown and dims the other days. Bars grow in once on load. */
+.plot{flex:1;min-height:250px;position:relative;display:flex;margin-top:8px}
+/* The scaled region: below the count row (4px pad + 18px), above the day labels (38px + 6px). */
+.guides{position:absolute;inset:22px 0 44px 28px;pointer-events:none}
+.guides i{position:absolute;left:0;right:0;border-top:1px dashed var(--grid)}
+.guides i.base{bottom:0;border-top:1px solid var(--line)}
+.guides span{font-style:normal;position:absolute;left:-28px;width:20px;top:-8px;line-height:16px;text-align:right;font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.bars{flex:1;display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px;position:relative;margin-left:28px}
+.bar{position:relative;background:none;border:0;padding:0 0 2px;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;gap:6px;border-radius:var(--r3);color:var(--ink);transition:background-color .15s}
+.bar:hover,.bar:focus-visible{background:var(--hover)}
+.bar.today{background:var(--sel)}
+.bar.late{background:color-mix(in srgb,var(--mag-bg) 70%,transparent)}
+.bar.late::after{content:"";position:absolute;right:-3px;top:10px;bottom:10px;border-right:1px dashed var(--line)}
+.bar.on{background:var(--sel);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.bcol{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding-top:4px;min-height:0}
 .bcol .gap{flex:0 1 0;min-height:0}
-.bar .n{flex:none;height:18px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:18px}
-.stk{flex:0 1 0;min-height:0;width:min(30px,66%);display:flex;flex-direction:column-reverse;gap:2px;border-radius:3px 3px 0 0;overflow:hidden}
+.track{position:absolute;top:22px;bottom:0;left:50%;width:min(26px,68%);transform:translateX(-50%);background:var(--track);border-radius:7px 7px 3px 3px}
+.bar .n{position:relative;flex:none;height:18px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;line-height:18px;color:var(--strong);animation:chart-fade .3s ease-out both;animation-delay:calc(var(--i,0) * 30ms + .35s)}
+.stk{position:relative;flex:0 1 0;min-height:0;width:min(26px,68%);display:flex;flex-direction:column-reverse;gap:2px;border-radius:7px 7px 3px 3px;overflow:hidden;transform-origin:bottom;animation:chart-grow .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 30ms);transition:opacity .15s}
 .stk i{display:block;flex:0 1 0;min-height:0}
 .stk i.pending{background:var(--brown-f,var(--brown))}.stk i.in_progress{background:var(--blue-f,var(--blue))}.stk i.on_hold{background:var(--hold-f,var(--hold))}.stk i.quality_check{background:var(--qc-f,var(--qc))}
-.bar .dl{flex:none;height:36px;font-size:11.5px;line-height:1.25;color:var(--muted);text-align:center}
+.bars:hover .bar:not(:hover) .stk{opacity:.4}
+.bar .dl{flex:none;height:38px;font-size:11.5px;line-height:1.3;color:var(--muted);text-align:center}
 .bar .dl b{display:block;color:var(--ink);font-size:12.5px;font-weight:600}
-.bar.today .dl b{text-decoration:underline;text-underline-offset:3px}
+.bar.weekend .dl{color:var(--faint)}.bar.weekend .dl b{color:var(--muted);font-weight:500}
+.bar.today .dl b{display:inline-block;background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:0 7px;margin-bottom:1px}
 .bar.late .n,.bar.late .dl b{color:var(--mag)}
+/* Breakdown card: beside the column, toward the middle of the chart, so it never leaves the card. */
+.tip{display:none;position:absolute;z-index:5;top:18px;left:calc(100% + 6px);min-width:176px;padding:10px 12px;background:var(--raised);border:1px solid var(--edge);border-radius:var(--r3);box-shadow:var(--float);font-size:12.5px;text-align:left;pointer-events:none}
+.bar.tip-end .tip{left:auto;right:calc(100% + 6px)}
+.bar:hover .tip,.bar:focus-visible .tip{display:grid;gap:5px}
+.tip b{font-size:13px;color:var(--strong);white-space:nowrap;margin-bottom:2px}
+.tr{display:flex;align-items:center;gap:8px;color:var(--soft);white-space:nowrap}
+.tr em{font-style:normal;margin-left:auto;padding-left:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.tr.sum{border-top:1px solid var(--line2);padding-top:6px;margin-top:1px;color:var(--ink);font-weight:500}
+.tr.none{color:var(--muted)}
+@keyframes chart-grow{from{transform:scaleY(0)}}
+@keyframes chart-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.stk,.bar .n{animation:none}}
+@media (max-width:700px){.bars .bar:nth-child(n+5) .tip{left:auto;right:calc(100% + 6px)}}
 .mixbar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--line2);margin:2px 0 10px;gap:2px}
 .mixbar i{display:block;height:100%}
 .mixrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line2);padding:9px 4px;text-align:left;cursor:pointer;min-height:42px;color:var(--ink)}
