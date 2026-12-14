@@ -7,28 +7,45 @@ A production-order module for an ERP/MES platform. Manufacturing managers can se
 - **Database:** PostgreSQL (any provider through `DATABASE_URL`; an embedded Postgres runs locally with no install)
 - **Extras:** JWT authentication with roles, a seven-status life cycle, order editing and soft delete, an explainable priority score, audit history, optimistic locking, light and dark themes, CI, one-project Vercel deployment
 
-**Live demo:** not deployed yet. The repository is ready for Vercel; see [Deploying to Vercel](#deploying-to-vercel).
+## Live demo
+
+**https://sudu-order-dashboard.vercel.app**
+
+On the sign-in page, click one of the demo accounts to sign in straight away:
+
+| Account | Email | Password | Can do |
+|---|---|---|---|
+| Manager | `manager@plant.test` | `demo1234` | Everything, including delete |
+| Planner | `planner@plant.test` | `demo1234` | Create, edit and change status |
+| Viewer | `viewer@plant.test` | `demo1234` | Read only |
+
+Hosted on Vercel (dashboard and API in one project, functions in Tokyo) with a Supabase PostgreSQL database. API health: [`/api/v1/health`](https://sudu-order-dashboard.vercel.app/api/v1/health).
+
+![Dashboard in light mode: sidebar with saved views, overview figures, 14-day due-date chart, orders by status](docs/screenshots/dashboard-light.png)
+
+![Board view in dark mode: one column per status, each card with its priority and next actions](docs/screenshots/board-dark.png)
 
 ---
 
 ## Contents
 
-1. [What it does](#what-it-does)
-2. [Requirements checklist](#requirements-checklist)
-3. [Quick start](#quick-start)
-4. [Configuration](#configuration)
-5. [Deploying to Vercel](#deploying-to-vercel)
-6. [Architecture](#architecture)
-7. [Data model](#data-model)
-8. [API reference](#api-reference)
-9. [The priority score](#the-priority-score)
-10. [Security](#security)
-11. [Technical choices](#technical-choices)
-12. [Testing strategy](#testing-strategy)
-13. [Scalability and the path to microservices](#scalability-and-the-path-to-microservices)
-14. [Assumptions](#assumptions)
-15. [For non-technical stakeholders](#for-non-technical-stakeholders)
-16. [AI Usage Log](#ai-usage-log)
+1. [Live demo](#live-demo)
+2. [What it does](#what-it-does)
+3. [Requirements checklist](#requirements-checklist)
+4. [Quick start](#quick-start)
+5. [Configuration](#configuration)
+6. [Deploying to Vercel](#deploying-to-vercel)
+7. [Architecture](#architecture)
+8. [Data model](#data-model)
+9. [API reference](#api-reference)
+10. [The priority score](#the-priority-score)
+11. [Security](#security)
+12. [Technical choices](#technical-choices)
+13. [Testing strategy](#testing-strategy)
+14. [Scalability and the path to microservices](#scalability-and-the-path-to-microservices)
+15. [Assumptions](#assumptions)
+16. [For non-technical stakeholders](#for-non-technical-stakeholders)
+17. [AI Usage Log](#ai-usage-log)
 
 ---
 
@@ -44,6 +61,7 @@ A production-order module for an ERP/MES platform. Manufacturing managers can se
 | Delete order | Managers can delete pending, rejected or cancelled orders after confirming. The order leaves every list; its history is kept. |
 | Order detail | All fields, why the order has its priority, and the full history: status changes, field edits with before and after values, and reasons. |
 | Live updates | When anyone creates, moves, edits or deletes an order, every open dashboard shows it within about 5 seconds, with no reload. An open order drawer updates too. |
+| Sidebar | Expanded with labels, the saved views and their counts, or collapsed to an icon rail. Switched with a button or the `[` key and remembered. |
 | Themes | Light (default) and dark, switched from the header and remembered. |
 
 Roles: a **viewer** can read everything but sees no write controls; a **planner** can create, edit and change status; a **manager** can also delete. The API enforces this, not only the UI.
@@ -125,7 +143,7 @@ All variables are optional locally. See `.env.example`.
 
 ## Deploying to Vercel
 
-One Vercel project serves both halves: Vite builds the dashboard into `dist/`, and `api/index.ts` exports the Express app as one serverless function. `vercel.json` sends every `/api/*` request to it. The browser sees a single origin, so no CORS is needed.
+One Vercel project serves both halves: Vite builds the dashboard into `dist/`, and `api/index.ts` exports the Express app as one serverless function. `vercel.json` sends every `/api/*` request to it. The browser sees a single origin, so no CORS is needed. `vercel.json` also runs the function in `hnd1` (Tokyo), next to the demo database; set `regions` to the Vercel region closest to yours, because every API request makes several database round trips.
 
 1. **Create a database.** Any PostgreSQL works. Free options: [Neon](https://neon.tech) or [Supabase](https://supabase.com). Use the **pooled** connection string. For Amazon RDS, see the note below.
 2. **Create the schema and demo data** from your machine, pointing at that database:
