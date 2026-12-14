@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.data/
+.vercel/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Personal design and interview-prep material, not part of the submission
+design/
+docs/interview-guide.*
+docs/img/
+production-orders-dashboard.html

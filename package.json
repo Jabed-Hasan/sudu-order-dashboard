@@ -1,0 +1,57 @@
+{
+  "name": "production-order-dashboard",
+  "version": "1.0.0",
+  "description": "Production Order Dashboard: Vue 3 + Pinia frontend, Express + PostgreSQL API, deployable to Vercel as one project.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch server/src/server.ts",
+    "dev:web": "vite",
+    "build": "npm run typecheck:client && vite build",
+    "preview": "vite preview",
+    "typecheck": "npm run typecheck:server && npm run typecheck:client",
+    "typecheck:server": "tsc -p tsconfig.json --noEmit",
+    "typecheck:client": "vue-tsc -p client/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:migrate": "tsx server/src/database/cli.ts migrate",
+    "db:seed": "tsx server/src/database/cli.ts seed",
+    "db:reset": "tsx server/src/database/cli.ts reset"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "http-status-codes": "^2.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.47",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "concurrently": "^10.1.0",
+    "jsdom": "^29.1.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.3",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.4.1"
+  }
+}
