@@ -55,6 +55,36 @@ export const MIGRATIONS: ReadonlyArray<{ id: string; sql: string }> = [
       CREATE INDEX idx_order_events_order ON order_events (order_id, at);
     `,
   },
+  {
+    id: '002_statuses_edits_soft_delete',
+    sql: /* sql */ `
+      -- Four more statuses: on hold and quality check (open work), rejected and cancelled (closed).
+      ALTER TABLE orders DROP CONSTRAINT orders_status_check;
+      ALTER TABLE orders ADD CONSTRAINT orders_status_check
+        CHECK (status IN ('pending', 'in_progress', 'on_hold', 'quality_check', 'completed', 'rejected', 'cancelled'));
+
+      -- Soft delete: a deleted order leaves every list but keeps its audit history.
+      ALTER TABLE orders
+        ADD COLUMN deleted_at TIMESTAMPTZ,
+        ADD COLUMN deleted_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
+        ADD CONSTRAINT deleted_by_only_when_deleted CHECK (deleted_at IS NOT NULL OR deleted_by IS NULL);
+
+      -- Every read filters on deleted_at, so the hot indexes cover live rows only.
+      DROP INDEX idx_orders_status_due;
+      CREATE INDEX idx_orders_status_due ON orders (status, due_date) WHERE deleted_at IS NULL;
+      DROP INDEX idx_orders_created;
+      CREATE INDEX idx_orders_created ON orders (created_at DESC, id DESC) WHERE deleted_at IS NULL;
+
+      -- The audit trail now records edits and deletions as well as status changes.
+      ALTER TABLE order_events
+        ADD COLUMN kind TEXT NOT NULL DEFAULT 'status_changed'
+          CHECK (kind IN ('created', 'status_changed', 'updated', 'deleted')),
+        ADD COLUMN changes JSONB,
+        ADD COLUMN note TEXT CHECK (char_length(note) <= 300);
+      UPDATE order_events SET kind = 'created' WHERE from_status IS NULL;
+      ALTER TABLE order_events ALTER COLUMN kind DROP DEFAULT;
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<string[]> {

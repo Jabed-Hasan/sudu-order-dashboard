@@ -20,6 +20,30 @@ const QUANTITIES = [40, 120, 250, 480, 800, 1200, 2500, 3600, 5000, 7500, 12000]
 
 const earliest = (a: string, b: string) => (a < b ? a : b);
 
+type Step = { to: OrderStatus; note?: string };
+
+/** The path each final status took through the life cycle, so seeded history is always a legal sequence. */
+const PATHS: Record<OrderStatus, Step[]> = {
+  pending: [],
+  in_progress: [{ to: 'in_progress' }],
+  on_hold: [{ to: 'in_progress' }, { to: 'on_hold', note: 'Waiting for raw material from the supplier.' }],
+  quality_check: [{ to: 'in_progress' }, { to: 'quality_check' }],
+  completed: [{ to: 'in_progress' }, { to: 'quality_check' }, { to: 'completed' }],
+  rejected: [{ to: 'in_progress' }, { to: 'quality_check' }, { to: 'rejected', note: 'Failed the dimensional check on the sample batch.' }],
+  cancelled: [{ to: 'cancelled', note: 'Customer withdrew the order.' }],
+};
+
+/** Final status by a random roll: mostly open work, with a few of each closed outcome. */
+const STATUS_ODDS: Array<[number, OrderStatus]> = [
+  [0.3, 'pending'],
+  [0.55, 'in_progress'],
+  [0.63, 'on_hold'],
+  [0.74, 'quality_check'],
+  [0.88, 'completed'],
+  [0.94, 'rejected'],
+  [1, 'cancelled'],
+];
+
 /** Small deterministic PRNG (mulberry32) so every seed produces the same demo data. */
 function prng(seed: number) {
   let state = seed;
@@ -65,7 +89,9 @@ export async function seed(db: Db, { today, orderCount = 36, passwordCost = 12, 
       const dueDate = addDays(today, dueOffset);
       const createdDaysAgo = 3 + Math.floor(random() * 20);
       const roll = random();
-      const status: OrderStatus = dueOffset < -3 && roll < 0.7 ? 'completed' : roll < 0.45 ? 'pending' : roll < 0.8 ? 'in_progress' : 'completed';
+      // Most orders well past their due date were finished; the rest stay overdue.
+      const status: OrderStatus = dueOffset < -3 && roll < 0.6 ? 'completed' : STATUS_ODDS.find(([odds]) => roll < odds)![1];
+      const steps = PATHS[status];
       const creator = pick(writers);
 
       const [order] = await tx.query<{ id: number }>(
@@ -79,21 +105,20 @@ export async function seed(db: Db, { today, orderCount = 36, passwordCost = 12, 
           status,
           dueDate,
           status === 'completed' ? earliest(addDays(dueDate, random() < 0.8 ? -1 : 2), today) : null,
-          status === 'pending' ? 1 : status === 'in_progress' ? 2 : 3,
+          steps.length + 1,
           creator,
           createdDaysAgo,
         ],
       );
 
-      // Audit history consistent with the final status.
-      const steps: Array<[OrderStatus | null, OrderStatus]> = [[null, 'pending']];
-      if (status !== 'pending') steps.push(['pending', 'in_progress']);
-      if (status === 'completed') steps.push(['in_progress', 'completed']);
-      for (const [index, [from, to]] of steps.entries()) {
+      // Audit history consistent with the final status: created, then each move on its path.
+      const history: Array<{ from: OrderStatus | null; to: OrderStatus; note?: string }> = [{ from: null, to: 'pending' }];
+      for (const step of steps) history.push({ from: history.at(-1)!.to, ...step });
+      for (const [index, event] of history.entries()) {
         await tx.query(
-          `INSERT INTO order_events (order_id, from_status, to_status, actor_id, at)
-           VALUES ($1, $2, $3, $4, now() - make_interval(days => $5))`,
-          [order!.id, from, to, pick(writers), Math.max(0, createdDaysAgo - index * 2)],
+          `INSERT INTO order_events (order_id, kind, from_status, to_status, note, actor_id, at)
+           VALUES ($1, $2, $3, $4, $5, $6, now() - make_interval(days => $7))`,
+          [order!.id, index === 0 ? 'created' : 'status_changed', event.from, event.to, event.note ?? null, pick(writers), Math.max(0, createdDaysAgo - index * 2)],
         );
       }
     }
