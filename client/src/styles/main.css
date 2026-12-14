@@ -70,15 +70,36 @@ kbd{font-family:"Roboto Mono",monospace;font-size:11px;line-height:1;border:1px 
 
 /* app frame + icon rail */
 .frame{display:flex;min-height:calc(100vh - 20px);margin:10px;border:1.5px solid var(--edge-frame);border-radius:16px;background:var(--frame);overflow:clip;box-shadow:var(--frame-gloss)}
-.rail{position:sticky;top:0;align-self:flex-start;height:calc(100vh - 23px);width:var(--rail);flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0;background:var(--rail-bg);border-right:1px solid var(--line)}
-.rail .logo{margin-bottom:14px}
-.rail .logo svg{width:34px;height:34px}
-.rail a{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;color:var(--soft);position:relative}
-.rail a:hover{background:var(--hover);color:var(--strong)}
-.rail a[aria-current=page]{background:var(--rail-on);color:var(--strong);box-shadow:var(--gloss)}
+/* Side navigation. Collapsed it is a 72px icon rail with a label on hover; expanded it shows
+   labels, the saved views with their counts, and shortcut keys. The width animates between the two. */
+.rail{position:sticky;top:0;align-self:flex-start;height:calc(100vh - 23px);width:var(--rail);flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 13px;background:var(--rail-bg);border-right:1px solid var(--line);transition:width .2s ease}
+.rail.wide{width:248px;overflow-y:auto;overflow-x:hidden}
+.rail .logo{display:flex;align-items:center;gap:10px;align-self:stretch;justify-content:center;margin:0 0 16px}
+.rail .logo svg{width:34px;height:34px;flex:none}
+.rail .logo b{display:block;font-size:15px;line-height:1.15;white-space:nowrap}
+.rail .logo small{display:block;color:var(--muted);font-size:12px;white-space:nowrap}
+.rail.wide .logo{justify-content:flex-start;padding-left:6px}
+.rail a,.rail .navi{position:relative;width:46px;height:44px;flex:none;border:0;border-radius:10px;background:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:0;color:var(--soft);cursor:pointer;text-decoration:none;font-size:14px;font-weight:500}
+.rail.wide a,.rail.wide .navi{width:100%;justify-content:flex-start;padding:0 12px;height:40px}
+.rail a svg,.rail .navi svg{flex:none}
+.rail a:hover,.rail .navi:hover{background:var(--hover);color:var(--strong)}
+.rail a[aria-current=page]{background:var(--rail-on);color:var(--strong);font-weight:600}
+.rail .navi[aria-pressed=true]{background:var(--sel);color:var(--acc);font-weight:600}
+.rail .navi[aria-pressed=true] .cnt{color:var(--acc)}
+.rail .lbl,.rail .cnt,.rail .sect{display:none}
+.rail.wide .lbl{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rail.wide .cnt{display:block;margin-left:auto;font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.rail.wide .navi.alert .cnt{color:var(--mag)}
+.rail.wide kbd.lbl{margin-left:auto;font:500 11.5px/1 "Roboto Mono",monospace;color:var(--muted);border:1px solid var(--line);border-radius:var(--r1);padding:3px 5px;background:var(--surface)}
+.rail .sect{align-self:stretch;margin:14px 0 4px;padding-left:12px;font-size:12px;font-weight:600;color:var(--muted)}
+.rail.wide .sect{display:block}
+.rail:not(.wide) .navi.new{margin-top:10px}
+.rail .navi.new{color:var(--acc)}
 .rail .sp{flex:1}
-.rail .tip{position:absolute;left:54px;white-space:nowrap;background:var(--surface2);border:1px solid var(--line);padding:4px 9px;border-radius:var(--r2);font-size:12.5px;font-weight:500;color:var(--ink);opacity:0;pointer-events:none;z-index:5}
-.rail a:hover .tip,.rail a:focus-visible .tip{opacity:1}
+.rail .tip{position:absolute;left:54px;white-space:nowrap;background:var(--surface2);border:1px solid var(--line);padding:4px 9px;border-radius:var(--r2);font-size:12.5px;font-weight:500;color:var(--ink);opacity:0;pointer-events:none;z-index:5;box-shadow:var(--float)}
+.rail:not(.wide) a:hover .tip,.rail:not(.wide) a:focus-visible .tip,.rail:not(.wide) .navi:hover .tip,.rail:not(.wide) .navi:focus-visible .tip{opacity:1}
+.rail.wide .tip{display:none}
+@media (prefers-reduced-motion:reduce){.rail{transition:none}}
 .shell{flex:1;min-width:0}
 
 /* header */
@@ -168,10 +189,10 @@ kbd{font-family:"Roboto Mono",monospace;font-size:11px;line-height:1;border:1px 
 .bar.today .dl b{display:inline-block;background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:0 7px;margin-bottom:1px}
 .bar.late .n,.bar.late .dl b{color:var(--mag)}
 /* Breakdown card: beside the column, toward the middle of the chart, so it never leaves the card. */
-.tip{display:none;position:absolute;z-index:5;top:18px;left:calc(100% + 6px);min-width:176px;padding:10px 12px;background:var(--raised);border:1px solid var(--edge);border-radius:var(--r3);box-shadow:var(--float);font-size:12.5px;text-align:left;pointer-events:none}
-.bar.tip-end .tip{left:auto;right:calc(100% + 6px)}
-.bar:hover .tip,.bar:focus-visible .tip{display:grid;gap:5px}
-.tip b{font-size:13px;color:var(--strong);white-space:nowrap;margin-bottom:2px}
+.ctip{display:none;position:absolute;z-index:5;top:18px;left:calc(100% + 6px);min-width:176px;padding:10px 12px;background:var(--raised);border:1px solid var(--edge);border-radius:var(--r3);box-shadow:var(--float);font-size:12.5px;text-align:left;pointer-events:none}
+.bar.ctip-end .ctip{left:auto;right:calc(100% + 6px)}
+.bar:hover .ctip,.bar:focus-visible .ctip{display:grid;gap:5px}
+.ctip b{font-size:13px;color:var(--strong);white-space:nowrap;margin-bottom:2px}
 .tr{display:flex;align-items:center;gap:8px;color:var(--soft);white-space:nowrap}
 .tr em{font-style:normal;margin-left:auto;padding-left:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .tr.sum{border-top:1px solid var(--line2);padding-top:6px;margin-top:1px;color:var(--ink);font-weight:500}
@@ -179,7 +200,7 @@ kbd{font-family:"Roboto Mono",monospace;font-size:11px;line-height:1;border:1px 
 @keyframes chart-grow{from{transform:scaleY(0)}}
 @keyframes chart-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.stk,.bar .n{animation:none}}
-@media (max-width:700px){.bars .bar:nth-child(n+5) .tip{left:auto;right:calc(100% + 6px)}}
+@media (max-width:700px){.bars .bar:nth-child(n+5) .ctip{left:auto;right:calc(100% + 6px)}}
 .mixbar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--line2);margin:2px 0 10px;gap:2px}
 .mixbar i{display:block;height:100%}
 .mixrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line2);padding:9px 4px;text-align:left;cursor:pointer;min-height:42px;color:var(--ink)}

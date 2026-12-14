@@ -147,7 +147,7 @@ const mix = computed(() => {
               :key="bar.key"
               type="button"
               class="bar"
-              :class="[`tip-${bar.align}`, { late: bar.late, today: bar.today, weekend: bar.weekend, on: store.query.day === bar.key }]"
+              :class="[`ctip-${bar.align}`, { late: bar.late, today: bar.today, weekend: bar.weekend, on: store.query.day === bar.key }]"
               :style="{ '--i': bar.index }"
               :aria-pressed="store.query.day === bar.key"
               :aria-label="bar.label"
@@ -162,7 +162,7 @@ const mix = computed(() => {
                 </span>
               </span>
               <span class="dl"><b>{{ bar.top }}</b>{{ bar.bottom }}</span>
-              <span class="tip" aria-hidden="true">
+              <span class="ctip" aria-hidden="true">
                 <b>{{ bar.title }}</b>
                 <span v-for="row in bar.rows" :key="row.key" class="tr"><i class="dot" :class="row.key"></i>{{ row.label }}<em>{{ row.count }}</em></span>
                 <span v-if="bar.total" class="tr sum">Open orders<em>{{ bar.total }}</em></span>

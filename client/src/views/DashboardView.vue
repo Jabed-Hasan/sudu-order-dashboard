@@ -108,7 +108,7 @@ useLiveUpdates(store.checkForChanges);
 
     <OverviewPanel v-if="store.overview === 'shown'" />
 
-    <section class="card listcard" aria-labelledby="list-h">
+    <section id="orders" class="card listcard" aria-labelledby="list-h">
       <h2 id="list-h" class="vh">Order list</h2>
       <div class="lhead">
         <div class="views" role="group" aria-label="Saved views">

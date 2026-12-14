@@ -1,6 +1,9 @@
 import type { Order, OrderStatus } from '@shared/orders';
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { readPreference, writePreference } from '@/lib/preferences';
+
+export type SidebarState = 'expanded' | 'collapsed';
 
 /** A question that needs an answer before a change is sent: a reason, or a delete confirmation. */
 export type Confirmation = { kind: 'status'; order: Order; to: OrderStatus } | { kind: 'delete'; order: Order };
@@ -13,6 +16,9 @@ export const useUiStore = defineStore('ui', () => {
   const confirmation = ref<Confirmation | null>(null);
   const palette = ref(false);
   const shortcuts = ref(false);
+  /** Side navigation width, remembered between visits. Expanded unless the user collapsed it. */
+  const sidebar = ref<SidebarState>(readPreference('sidebar') === 'collapsed' ? 'collapsed' : 'expanded');
+  watch(sidebar, (next) => writePreference('sidebar', next));
 
   const anyOpen = () => form.value !== null || detailId.value !== null || confirmation.value !== null || palette.value || shortcuts.value;
 
@@ -30,6 +36,8 @@ export const useUiStore = defineStore('ui', () => {
     confirmation,
     palette,
     shortcuts,
+    sidebar,
+    toggleSidebar: () => (sidebar.value = sidebar.value === 'expanded' ? 'collapsed' : 'expanded'),
     anyOpen,
     closeAll,
     openCreate: () => (form.value = { mode: 'create' }),

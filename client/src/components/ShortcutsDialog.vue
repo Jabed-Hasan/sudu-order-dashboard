@@ -23,6 +23,7 @@ const { onKeydown } = useOverlay(close, () => closeButton.value);
       <kbd>/</kbd><span>Jump to the search box</span>
       <kbd>N</kbd><span>New production order</span>
       <kbd>V</kbd><span>Switch between table and board</span>
+      <kbd>[</kbd><span>Expand or collapse the sidebar</span>
       <kbd>Esc</kbd><span>Close a panel or dialog</span>
       <kbd>?</kbd><span>Show this list</span>
       <kbd>Tab</kbd><span>Every control, row and card is reachable by keyboard; Enter or Space activates it</span>

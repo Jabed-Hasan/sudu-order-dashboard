@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppIcon from '@/components/AppIcon.vue';
+import AppSidebar from '@/components/AppSidebar.vue';
 import BrandMark from '@/components/BrandMark.vue';
 import CommandPalette from '@/components/CommandPalette.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -18,7 +19,7 @@ import DashboardView from '@/views/DashboardView.vue';
 import LoginView from '@/views/LoginView.vue';
 
 /**
- * The app frame: icon rail, header and the overlays. There is one screen, so the
+ * The app frame: side navigation, header and the overlays. There is one screen, so the
  * session decides between sign-in and the dashboard; a router would add weight without value.
  */
 const auth = useAuthStore();
@@ -67,6 +68,9 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key.toLowerCase() === 'n' && auth.canWrite) {
     event.preventDefault();
     ui.openCreate();
+  } else if (event.key === '[') {
+    event.preventDefault();
+    ui.toggleSidebar();
   } else if (event.key.toLowerCase() === 'v') {
     event.preventDefault();
     store.layout = store.layout === 'board' ? 'table' : 'board';
@@ -87,16 +91,7 @@ onBeforeUnmount(() => {
 <template>
   <a class="skip" href="#main" @click.prevent="focusMain">Skip to main content</a>
   <div class="frame">
-    <nav class="rail" aria-label="Sections">
-      <span class="logo"><BrandMark /></span>
-      <a href="#main" aria-current="page" aria-label="Dashboard" @click.prevent="focusMain">
-        <AppIcon name="home" :size="21" /><span class="tip" aria-hidden="true">Dashboard</span>
-      </a>
-      <span class="sp"></span>
-      <a v-if="auth.isSignedIn" href="#" aria-label="Keyboard shortcuts" @click.prevent="ui.shortcuts = true">
-        <AppIcon name="key" :size="21" /><span class="tip" aria-hidden="true">Shortcuts</span>
-      </a>
-    </nav>
+    <AppSidebar @home="focusMain" />
 
     <div class="shell">
       <header class="top">
