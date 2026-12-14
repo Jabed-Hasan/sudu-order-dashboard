@@ -8,6 +8,7 @@ import OverviewPanel from '@/components/OverviewPanel.vue';
 import { formatShort } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import { MOD_KEY } from '@/lib/keys';
+import { useLiveUpdates } from '@/lib/useLiveUpdates';
 import { actionIcon } from '@/lib/statusActions';
 import { useAuthStore } from '@/stores/auth';
 import { SAVED_VIEWS, useOrdersStore } from '@/stores/orders';
@@ -69,6 +70,8 @@ watch(
   () => void store.fetchOrders(),
 );
 onMounted(() => store.refresh());
+// Orders created, moved, edited or deleted elsewhere appear without a reload.
+useLiveUpdates(store.checkForChanges);
 </script>
 
 <template>

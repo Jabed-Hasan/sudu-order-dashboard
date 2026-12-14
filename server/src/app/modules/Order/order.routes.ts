@@ -10,7 +10,9 @@ const router = express.Router();
 
 // Reads: any signed-in user. Create, edit and status changes: planners and managers. Delete: managers.
 router.get('/', auth(), OrderController.getAllOrders);
-router.get('/summary', auth(), OrderController.getOrderSummary); // before '/:id', so "summary" is not read as an id
+// Fixed paths come before '/:id', so "summary" and "changes" are not read as ids.
+router.get('/summary', auth(), OrderController.getOrderSummary);
+router.get('/changes', auth(), OrderController.getOrderChanges);
 router.get('/:id', auth(), OrderController.getOrderById);
 
 router.post(

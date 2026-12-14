@@ -29,6 +29,12 @@ const getOrderSummary = async (_req: Request, res: Response) => {
   sendResponse(res, { statusCode: StatusCodes.OK, message: 'Order summary retrieved successfully.', data: result });
 };
 
+const getOrderChanges = async (_req: Request, res: Response) => {
+  const result = await OrderService.getOrderChanges();
+  res.set('Cache-Control', 'no-store');
+  sendResponse(res, { statusCode: StatusCodes.OK, message: 'Change marker retrieved successfully.', data: result });
+};
+
 const getOrderById = async (req: Request, res: Response) => {
   const result = await OrderService.getOrderById(parseId(req.params.id));
   sendResponse(res, { statusCode: StatusCodes.OK, message: 'Order retrieved successfully.', data: result });
@@ -51,4 +57,4 @@ const deleteOrder = async (req: Request, res: Response) => {
   sendResponse(res, { statusCode: StatusCodes.OK, message: `Order ${result.orderNo} deleted.`, data: result });
 };
 
-export const OrderController = { getAllOrders, getOrderSummary, getOrderById, createOrder, updateOrder, deleteOrder };
+export const OrderController = { getAllOrders, getOrderSummary, getOrderChanges, getOrderById, createOrder, updateOrder, deleteOrder };

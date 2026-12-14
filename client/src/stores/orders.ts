@@ -152,7 +152,37 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
-  const refresh = () => Promise.all([fetchOrders(), fetchSummary()]);
+  /** The change marker the list and figures on screen are based on. */
+  let seenMarker: string | null = null;
+
+  /**
+   * Reloads the list and the figures. The marker is read first, so a change
+   * made while the data loads still counts as new on the next check.
+   */
+  async function refresh() {
+    const marker = await ordersApi.changes().then(({ data }) => data.marker, () => null);
+    await Promise.all([fetchOrders(), fetchSummary()]);
+    if (marker) seenMarker = marker;
+  }
+
+  /**
+   * Asks the API whether any order changed since this screen last loaded, and
+   * reloads if one did: an order created, moved, edited or deleted by someone
+   * else, or in another tab. Skipped while this screen is loading or writing.
+   */
+  async function checkForChanges() {
+    if (loading.value || busyIds.value.size > 0) return;
+    try {
+      const { data } = await ordersApi.changes();
+      if (seenMarker === null) seenMarker = data.marker;
+      else if (data.marker !== seenMarker) {
+        revision.value++; // an open order drawer reloads too
+        await refresh();
+      }
+    } catch {
+      // Offline or signed out: the next check tries again.
+    }
+  }
 
   const resetPage = () => {
     query.page = 1;
@@ -317,6 +347,7 @@ export const useOrdersStore = defineStore('orders', () => {
     fetchOrders,
     fetchSummary,
     refresh,
+    checkForChanges,
     setView,
     setStatusFilter,
     setDay,

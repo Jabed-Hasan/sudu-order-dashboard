@@ -43,6 +43,7 @@ A production-order module for an ERP/MES platform. Manufacturing managers can se
 | New and edit order | Product name, quantity (number input) and due date (date picker). Errors show next to each field before anything is sent, and a live preview shows the priority the order will get. Editing sends only the fields that changed. |
 | Delete order | Managers can delete pending, rejected or cancelled orders after confirming. The order leaves every list; its history is kept. |
 | Order detail | All fields, why the order has its priority, and the full history: status changes, field edits with before and after values, and reasons. |
+| Live updates | When anyone creates, moves, edits or deletes an order, every open dashboard shows it within about 5 seconds, with no reload. An open order drawer updates too. |
 | Themes | Light (default) and dark, switched from the header and remembered. |
 
 Roles: a **viewer** can read everything but sees no write controls; a **planner** can create, edit and change status; a **manager** can also delete. The API enforces this, not only the UI.
@@ -62,7 +63,7 @@ Roles: a **viewer** can read everything but sees no write controls; a **planner*
 | Database | PostgreSQL; schema in `server/src/database/migrations.ts`, seed data in `server/src/database/seed.ts` |
 | Error handling with proper status codes | `server/src/app/middlewares/globalErrorHandler.ts`; see [error codes](#errors) |
 | At least two backend unit tests | 75 server-side tests (`server/test/`, `shared/*.test.ts`) |
-| Optional frontend test | 22 client tests (`client/test/`) |
+| Optional frontend test | 25 client tests (`client/test/`) |
 | Testing strategy | [Testing strategy](#testing-strategy) |
 | Scalability and microservices plan | [Scalability](#scalability-and-the-path-to-microservices) |
 | README sections, stakeholder paragraph | This file |
@@ -99,7 +100,7 @@ To use your own PostgreSQL instead, set `DATABASE_URL` in `.env` (copy `.env.exa
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (watch mode) + dashboard with hot reload |
-| `npm test` | All 97 tests (API, shared rules, components, store) |
+| `npm test` | All 102 tests (API, shared rules, components, store) |
 | `npm run typecheck` | TypeScript checks for server and client |
 | `npm run build` | Typecheck the client and build it into `dist/` |
 | `npm run db:migrate` | Create or update the schema in the target database |
@@ -152,14 +153,14 @@ flowchart TB
   subgraph API["<b>Express API</b> · /api/v1"]
     direction LR
     AuthAPI["<b>Auth and user API</b><br/>POST /auth/login<br/>GET /auth/me"]
-    OrdersAPI["<b>Orders API</b><br/>GET /orders<br/>POST /orders<br/>PATCH /orders/:id<br/>DELETE /orders/:id<br/>GET /orders/summary"]
+    OrdersAPI["<b>Orders API</b><br/>GET /orders<br/>POST /orders<br/>PATCH /orders/:id<br/>DELETE /orders/:id<br/>GET /orders/summary<br/>GET /orders/changes"]
     HealthAPI["<b>Health API</b><br/>GET /health"]
   end
 
   DB[("<b>PostgreSQL</b><br/>users · orders · order_events")]
 
   User --> App
-  App -- "requests with the sign-in token" --> API
+  App -- "requests with the sign-in token<br/>checks for changes every 5 s" --> API
   AuthAPI --> DB
   OrdersAPI --> DB
   HealthAPI --> DB
@@ -201,7 +202,7 @@ client/src/
 ├── api/                      http.ts (fetch wrapper), auth.api.ts, orders.api.ts
 ├── stores/                   Pinia: auth, orders, ui (open overlays), toasts
 ├── components/               Overview, table, board, form drawer, detail drawer, confirm dialog, command palette, …
-├── lib/                      Dates, formatting, focus trap, theme, preferences
+├── lib/                      Dates, formatting, focus trap, theme, preferences, live updates
 ├── views/                    LoginView, DashboardView
 └── styles/main.css           Design tokens and shared styles
 ```
@@ -297,6 +298,7 @@ Calendar dates are real `DATE` columns. Both drivers are configured to return th
 | `GET` | `/api/auth/me` | signed in | The signed-in user |
 | `GET` | `/api/orders` | signed in | **Retrieve a list of production orders** (paged, filtered, sorted) |
 | `GET` | `/api/orders/summary` | signed in | Figures for the dashboard overview |
+| `GET` | `/api/orders/changes` | signed in | A marker that changes whenever any order changes; the dashboard checks it to update itself |
 | `GET` | `/api/orders/:id` | signed in | One order with its full history |
 | `POST` | `/api/orders` | planner, manager | **Create a new production order** |
 | `PATCH` | `/api/orders/:id` | planner, manager | **Update an order**: its status, its details, or both |
@@ -391,6 +393,15 @@ Unknown parameters are rejected with `400`, so a typo never silently returns an 
       "overdue": { "pending": 0, "in_progress": 2, "on_hold": 1, "quality_check": 0 },
       "days": [ { "date": "2026-12-16", "counts": { "pending": 1, "in_progress": 1, "on_hold": 0, "quality_check": 1 } }, … ] } } }
 ```
+
+#### `GET /api/orders/changes`: has anything changed?
+
+```jsonc
+// 200
+{ "success": true, "message": "Change marker retrieved successfully.", "data": { "marker": "120.143" } }
+```
+
+Every create, status change, edit and delete writes a row to `order_events` in the same transaction, so the marker (the number of those rows and the newest id) changes with every write. An open dashboard asks for it every 5 seconds while the tab is visible, and again when the user returns to the tab. When the marker differs from the one it saw last, the dashboard reloads the list, the figures and any open order. This is polling rather than a held-open connection because the API runs as Vercel serverless functions, which cannot keep a connection open.
 
 #### `GET /api/orders/:id`: one order with its history
 
@@ -573,13 +584,13 @@ A trained model could replace the formula later behind the same `priority` field
 
 ## Testing strategy
 
-**97 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
+**102 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
 
 | Level | What | Files | Count |
 |---|---|---|---|
 | Unit: shared rules | Validation messages and limits, the seven-status life cycle and which moves need a reason, the update schema, list filters and defaults, date helpers, priority formula examples and edge cases | `shared/*.test.ts` | 28 |
-| Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, 404s, security headers | `server/test/*.test.ts` | 47 |
-| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors; the store message when a status change takes an order out of the current view | `client/test/*.test.ts` | 22 |
+| Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, the change marker for live updates, 404s, security headers | `server/test/*.test.ts` | 49 |
+| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors; the store message when a status change takes an order out of the current view; live updates reload only when something changed | `client/test/*.test.ts` | 25 |
 
 Principles:
 - **Test behaviour through the public surface.** API tests send HTTP requests and read responses, so middleware, validation, SQL and error mapping are all exercised together.
@@ -635,7 +646,7 @@ flowchart TB
 
 - `httpOnly` cookie session with CSRF protection and refresh-token rotation.
 - An admin view to restore soft-deleted orders.
-- Real-time updates (Server-Sent Events) so other users' changes appear without refreshing.
+- Push updates instead of polling (Server-Sent Events or WebSockets) if the API moves to a long-running server.
 - Playwright end-to-end tests and an accessibility audit with axe in CI.
 
 ## Assumptions
@@ -682,5 +693,5 @@ Today a production manager often keeps orders in spreadsheets, emails and whiteb
 | Themes | "Add a light theme modelled on the SuDu operations screens and make it the default. Keep dark mode as an option, softened for readability, with the user's choice remembered." | Both themes share one set of tokens; checked for contrast. |
 | Chart readability | "Improve the 14-day chart: use the full card height, place each count directly above its bar, add guide lines and separate the overdue column." | Re-checked in both themes. |
 | Sign-in experience | "Make the demo accounts the most visible part of the sign-in page: large buttons that sign in with one click and state what each role can do." | One-click sign-in for manager, planner and viewer. |
-| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 97 tests; CI on every push. |
+| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 102 tests; CI on every push. |
 | Documentation | "Write the README: setup, configuration, deployment, architecture, data model, API reference, testing strategy, scalability and the path to microservices, assumptions, a summary for non-technical stakeholders, and this log." | This file. |

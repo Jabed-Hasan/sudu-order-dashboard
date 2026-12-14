@@ -12,6 +12,7 @@ import {
   transitionNeedsReason,
   type FieldChanges,
   type ListOrdersQuery,
+  type OrderChangeMarker,
   type OpenStatusCounts,
   type Order,
   type OrderDetail,
@@ -201,4 +202,6 @@ const getOrderSummary = async (): Promise<OrderSummary> => {
   };
 };
 
-export const OrderService = { getAllOrders, getOrderById, createOrder, updateOrder, deleteOrder, getOrderSummary };
+const getOrderChanges = async (): Promise<OrderChangeMarker> => ({ marker: await OrderRepository.getChangeMarker() });
+
+export const OrderService = { getAllOrders, getOrderById, createOrder, updateOrder, deleteOrder, getOrderSummary, getOrderChanges };

@@ -381,6 +381,39 @@ describe('GET /api/orders/summary', () => {
   });
 });
 
+describe('GET /api/orders/changes', () => {
+  it('returns a marker that changes on every create, status change, edit and delete, and not on reads', async () => {
+    const manager = await authAs('manager');
+    const marker = async () => {
+      const res = await request(app).get('/api/v1/orders/changes').set(manager);
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      return res.body.data.marker as string;
+    };
+
+    const seen = [await marker()];
+    const order = await createOrder();
+    seen.push(await marker());
+    await request(app).patch(`/api/v1/orders/${order.id}`).set(manager).send({ status: 'cancelled', note: 'Customer withdrew' });
+    seen.push(await marker());
+    await request(app).patch(`/api/v1/orders/${order.id}`).set(manager).send({ status: 'pending' });
+    seen.push(await marker());
+    await request(app).patch(`/api/v1/orders/${order.id}`).set(manager).send({ quantity: 10, version: 3 });
+    seen.push(await marker());
+    await request(app).delete(`/api/v1/orders/${order.id}`).set(manager);
+    seen.push(await marker());
+
+    expect(new Set(seen).size).toBe(seen.length);
+    await request(app).get('/api/v1/orders').set(manager);
+    await request(app).get('/api/v1/orders/summary').set(manager);
+    expect(await marker()).toBe(seen.at(-1));
+  });
+
+  it('needs a signed-in user', async () => {
+    expect((await request(app).get('/api/v1/orders/changes')).status).toBe(401);
+  });
+});
+
 describe('platform', () => {
   it('serves the brief\'s unversioned paths as aliases of /api/v1', async () => {
     const manager = await authAs('manager');

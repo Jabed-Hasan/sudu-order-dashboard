@@ -294,6 +294,14 @@ export interface OrderDetail extends Order {
 
 export type OpenStatusCounts = Record<OpenStatus, number>;
 
+/**
+ * Changes whenever any order is created, edited, moved or deleted. The
+ * dashboard compares it with the last one it saw to know when to reload.
+ */
+export interface OrderChangeMarker {
+  marker: string;
+}
+
 export interface OrderSummary {
   total: number;
   open: number;

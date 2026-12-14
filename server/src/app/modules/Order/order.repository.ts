@@ -282,4 +282,16 @@ const getSummary = async (today: string): Promise<IOrderSummaryRecord> => {
   return { total, byStatus, ...figures!, dueSoon };
 };
 
-export const OrderRepository = { findMany, findById, create, update, softDelete, findEvents, getSummary };
+/**
+ * Every write adds an order_events row in the same transaction, so the row
+ * count and the newest id together change on every create, edit, move or delete.
+ * The count also catches a write whose id is lower than one already seen.
+ */
+const getChangeMarker = async (): Promise<string> => {
+  const [row] = await database.client.query<{ count: number; last: number | null }>(
+    'SELECT count(*)::int AS count, max(id) AS last FROM order_events',
+  );
+  return `${row?.count ?? 0}.${row?.last ?? 0}`;
+};
+
+export const OrderRepository = { findMany, findById, create, update, softDelete, findEvents, getSummary, getChangeMarker };

@@ -12,6 +12,7 @@ const passed = { ...inQc, status: 'completed' as const, version: 7, priority: nu
 function apiReturns(listAfterWrite: typeof inQc[]) {
   vi.spyOn(ordersApi, 'update').mockResolvedValue({ success: true, message: '', data: passed } as never);
   vi.spyOn(ordersApi, 'summary').mockResolvedValue({ success: true, message: '', data: null } as never);
+  vi.spyOn(ordersApi, 'changes').mockResolvedValue({ success: true, message: '', data: { marker: '1.1' } } as never);
   vi.spyOn(ordersApi, 'list').mockResolvedValue({
     success: true,
     message: '',
@@ -46,5 +47,54 @@ describe('orders store, status changes', () => {
     await store.changeStatus(inQc, 'completed');
 
     expect(lastToast()).toBe('PO-2026-0022 is now Completed.');
+  });
+});
+
+describe('orders store, live updates', () => {
+  function serverAt(marker: string) {
+    vi.spyOn(ordersApi, 'changes').mockResolvedValue({ success: true, message: '', data: { marker } } as never);
+  }
+
+  it('reloads the list and figures when an order changed elsewhere', async () => {
+    const store = useOrdersStore();
+    apiReturns([inQc]);
+    serverAt('5.40');
+    await store.refresh();
+    const list = vi.mocked(ordersApi.list);
+    list.mockClear();
+
+    serverAt('6.41');
+    await store.checkForChanges();
+
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(store.revision).toBe(1);
+  });
+
+  it('does nothing while nothing changed', async () => {
+    const store = useOrdersStore();
+    apiReturns([inQc]);
+    serverAt('5.40');
+    await store.refresh();
+    const list = vi.mocked(ordersApi.list);
+    list.mockClear();
+
+    await store.checkForChanges();
+
+    expect(list).not.toHaveBeenCalled();
+    expect(store.revision).toBe(0);
+  });
+
+  it('waits while this screen is saving a change', async () => {
+    const store = useOrdersStore();
+    apiReturns([inQc]);
+    serverAt('5.40');
+    await store.refresh();
+    store.busyIds = new Set([22]);
+    const changes = vi.mocked(ordersApi.changes);
+    changes.mockClear();
+
+    await store.checkForChanges();
+
+    expect(changes).not.toHaveBeenCalled();
   });
 });
