@@ -1,0 +1,694 @@
+# Production Order Dashboard
+
+A production-order module for an ERP/MES platform. Manufacturing managers can see every production order, create new ones, move them through their life cycle and see at a glance which ones need attention first.
+
+- **Frontend:** Vue 3, Pinia, TypeScript, Vite
+- **Backend:** Node.js, Express 5, TypeScript, REST under `/api/v1`
+- **Database:** PostgreSQL (any provider through `DATABASE_URL`; an embedded Postgres runs locally with no install)
+- **Extras:** JWT authentication with roles, a seven-status life cycle, order editing and soft delete, an explainable priority score, audit history, optimistic locking, light and dark themes, CI, one-project Vercel deployment
+
+**Live demo:** not deployed yet. The repository is ready for Vercel; see [Deploying to Vercel](#deploying-to-vercel).
+
+---
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [Requirements checklist](#requirements-checklist)
+3. [Quick start](#quick-start)
+4. [Configuration](#configuration)
+5. [Deploying to Vercel](#deploying-to-vercel)
+6. [Architecture](#architecture)
+7. [Data model](#data-model)
+8. [API reference](#api-reference)
+9. [The priority score](#the-priority-score)
+10. [Security](#security)
+11. [Technical choices](#technical-choices)
+12. [Testing strategy](#testing-strategy)
+13. [Scalability and the path to microservices](#scalability-and-the-path-to-microservices)
+14. [Assumptions](#assumptions)
+15. [For non-technical stakeholders](#for-non-technical-stakeholders)
+16. [AI Usage Log](#ai-usage-log)
+
+---
+
+## What it does
+
+| Screen | What a user can do |
+|---|---|
+| Sign in | One click on a demo account (manager, planner or viewer) signs in; email and password also work. |
+| Overview | Overdue, due this week, open orders, units in production and on-time rate; a 14-day chart of open orders by due date and status; the share of every status. Every figure, bar and status row filters the list. |
+| Order list | Order ID, Product, Quantity, Status, Due date and Priority. Saved views (open, high priority, due this week, overdue, large runs), search, status filter, sorting, paging. Table or board layout; on a phone each order becomes a labelled card. |
+| Life cycle | Pending → In progress → Quality check → Completed, with On hold, Rework, Reject, Cancel, Reopen and Restore. Each row shows the next allowed steps; reject and cancel ask for a reason. |
+| New and edit order | Product name, quantity (number input) and due date (date picker). Errors show next to each field before anything is sent, and a live preview shows the priority the order will get. Editing sends only the fields that changed. |
+| Delete order | Managers can delete pending, rejected or cancelled orders after confirming. The order leaves every list; its history is kept. |
+| Order detail | All fields, why the order has its priority, and the full history: status changes, field edits with before and after values, and reasons. |
+| Themes | Light (default) and dark, switched from the header and remembered. |
+
+Roles: a **viewer** can read everything but sees no write controls; a **planner** can create, edit and change status; a **manager** can also delete. The API enforces this, not only the UI.
+
+## Requirements checklist
+
+| Brief item | Where it is |
+|---|---|
+| Vue 3 single-page dashboard | `client/` |
+| List with Order ID, Product Name, Quantity, Status, Due Date | `client/src/components/OrdersTable.vue` |
+| Create form: product name, numeric quantity, date picker | `client/src/components/OrderFormDrawer.vue` |
+| Button to update status | Row actions in `client/src/components/OrdersTable.vue`, all actions in `OrderDetailDrawer.vue`; allowed moves in `shared/orders.ts` |
+| Responsive and accessible | Labelled cards under 600px; labelled controls, `aria-sort`, `aria-pressed`, `aria-invalid`, live regions, skip link, focus trapped in drawers and dialogs and returned on close, reduced-motion support |
+| Pinia state management | `client/src/stores/` |
+| `GET /api/orders`, `POST /api/orders`, `PATCH /api/orders/:id` | `server/src/app/modules/Order/`; served at `/api/v1/orders` and, as written in the brief, at `/api/orders` |
+| Input validation (positive quantity, valid date) | `shared/orders.ts`: one Zod schema used by both the form and the API |
+| Database | PostgreSQL; schema in `server/src/database/migrations.ts`, seed data in `server/src/database/seed.ts` |
+| Error handling with proper status codes | `server/src/app/middlewares/globalErrorHandler.ts`; see [error codes](#errors) |
+| At least two backend unit tests | 75 server-side tests (`server/test/`, `shared/*.test.ts`) |
+| Optional frontend test | 20 client tests (`client/test/`) |
+| Testing strategy | [Testing strategy](#testing-strategy) |
+| Scalability and microservices plan | [Scalability](#scalability-and-the-path-to-microservices) |
+| README sections, stakeholder paragraph | This file |
+| AI Usage Log | [AI Usage Log](#ai-usage-log) |
+| Optional: JWT authentication | `server/src/app/modules/Auth/`, `server/src/app/middlewares/auth.ts` |
+| Optional: AI-style priority score | `shared/priority.ts` (mirrored in SQL for sorting) |
+| Optional: deployment | `vercel.json` + `api/index.ts`; steps in [Deploying to Vercel](#deploying-to-vercel) |
+
+## Quick start
+
+Requirements: **Node.js 20.12 or later** and npm. Nothing else: no database to install.
+
+```bash
+git clone https://github.com/Jabed-Hasan/sudu-order-dashboard.git
+cd sudu-order-dashboard
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173** and click one of the demo accounts on the sign-in screen. One click signs in (the password is `demo1234` for all three):
+
+| Email | Role | Can do |
+|---|---|---|
+| `manager@plant.test` | manager | everything, including delete |
+| `planner@plant.test` | planner | create, edit and change status |
+| `viewer@plant.test` | viewer | read only |
+
+`npm run dev` starts the API on port 3000 and the Vite dev server on 5173, which forwards `/api` to the API. On first start the API creates the schema and seeds 36 demo orders into an embedded PostgreSQL ([PGlite](https://pglite.dev)) stored in `.data/`.
+
+To use your own PostgreSQL instead, set `DATABASE_URL` in `.env` (copy `.env.example`).
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | API (watch mode) + dashboard with hot reload |
+| `npm test` | All 95 tests (API, shared rules, components) |
+| `npm run typecheck` | TypeScript checks for server and client |
+| `npm run build` | Typecheck the client and build it into `dist/` |
+| `npm run db:migrate` | Create or update the schema in the target database |
+| `npm run db:seed` | Add demo users and orders if the database has no users |
+| `npm run db:reset` | Drop everything, migrate and seed again |
+
+## Configuration
+
+All variables are optional locally. See `.env.example`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | embedded PGlite | PostgreSQL connection string. **Required on Vercel.** |
+| `DATABASE_SSL` | `verify` for remote hosts | `verify`, `no-verify` (e.g. RDS without its CA bundle) or `disable` (local only) |
+| `JWT_SECRET` | dev-only value | **Required in production**, at least 32 characters. The API refuses to start without it. |
+| `JWT_EXPIRES_IN` | `3600` | Session length in seconds |
+| `PLANT_TIME_ZONE` | `UTC` | IANA time zone that decides "today", "overdue" and "due this week" |
+| `CORS_ORIGINS` | empty | Comma-separated origins allowed cross-origin. Empty means same-origin only (the Vercel setup). |
+| `LOGIN_RATE_LIMIT` | `10` | Sign-in attempts per IP per 15 minutes |
+| `PORT` | `3000` | Local API port |
+
+## Deploying to Vercel
+
+One Vercel project serves both halves: Vite builds the dashboard into `dist/`, and `api/index.ts` exports the Express app as one serverless function. `vercel.json` sends every `/api/*` request to it. The browser sees a single origin, so no CORS is needed.
+
+1. **Create a database.** Any PostgreSQL works. Free options: [Neon](https://neon.tech) or [Supabase](https://supabase.com). Use the **pooled** connection string. For Amazon RDS, see the note below.
+2. **Create the schema and demo data** from your machine, pointing at that database:
+   ```bash
+   DATABASE_URL="postgresql://…" npm run db:migrate
+   DATABASE_URL="postgresql://…" npm run db:seed
+   ```
+3. **Import the repository in Vercel.** The build settings come from `vercel.json`.
+4. **Add environment variables** in Vercel → Settings → Environment Variables:
+   - `DATABASE_URL`: the connection string
+   - `JWT_SECRET`: generate with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+   - `PLANT_TIME_ZONE`: for example `Asia/Kuala_Lumpur`
+5. **Deploy**, then check `https://<your-app>.vercel.app/api/v1/health`. It answers `{"success":true,…,"data":{"status":"ok"}}` when the database is reachable.
+
+**Amazon RDS:** make the instance reachable from Vercel (Vercel uses dynamic IPs, so this usually means a public endpoint with a strong password and TLS). Set `DATABASE_SSL=no-verify`, or keep `verify` and trust the Amazon RDS CA. Serverless functions open many short-lived connections, so put **RDS Proxy** in front of the database. Each function instance already caps its own pool at 3 connections.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Vue 3 components] --> Stores[Pinia stores<br/>auth · orders · ui · toasts]
+    Stores --> HTTP[api/http.ts<br/>fetch + envelope + 401 handling]
+  end
+
+  HTTP -- "HTTPS /api/v1/*<br/>Bearer JWT" --> Express
+
+  subgraph Vercel["Vercel project (one repo)"]
+    Static[(dist/ static files)]
+    subgraph Express["Express app (serverless function)"]
+      MW[helmet · JSON 10kb · rate limit] --> Routes[moduleRoutes<br/>/auth · /orders · /health]
+      Routes --> Auth[auth middleware<br/>JWT + role check]
+      Auth --> Validate[validateRequest<br/>shared Zod schema]
+      Validate --> Controller[controller] --> Service[service<br/>business rules] --> Repo[repository<br/>SQL only]
+    end
+  end
+
+  Repo --> DB[(PostgreSQL<br/>Neon · Supabase · RDS)]
+  Shared[[shared/<br/>schemas · status rules · priority]] -.used by.-> UI
+  Shared -.used by.-> Validate
+  Shared -.used by.-> Service
+```
+
+### Layers
+
+The backend follows the **module pattern**: each feature is a folder holding all its layers, so a feature can be read, changed or later split out without touching the others.
+
+```
+server/src/
+├── app.ts                    Express app: security headers, JSON limit, routes, error handler
+├── server.ts                 Local entry: connect, migrate, seed, listen
+├── config/                   Environment validated once at start-up (Zod)
+├── database/                 Db interface, pg + PGlite drivers, migrations, seed, CLI
+├── helpers/                  jwtHelper, passwordHelper, paginationHelper, clock
+├── utils/sendResponse.ts     The { success, message, meta, data } envelope
+└── app/
+    ├── routes/index.ts       moduleRoutes: /health, /auth, /orders
+    ├── middlewares/          auth, validateRequest, globalErrorHandler, notFound
+    ├── errors/ApiError.ts    Errors meant for the client
+    └── modules/
+        ├── Auth/             routes · controller · service · validation · interface
+        ├── User/             repository · constant · interface
+        ├── Order/            routes · controller · service · validation · repository · constant · interface
+        └── Health/           routes · controller
+api/index.ts                  Vercel entry: connects to DATABASE_URL, exports the same app
+shared/                       Contract used by client and server: schemas, status rules, priority, types
+client/src/
+├── api/                      http.ts (fetch wrapper), auth.api.ts, orders.api.ts
+├── stores/                   Pinia: auth, orders, ui (open overlays), toasts
+├── components/               Overview, table, board, form drawer, detail drawer, confirm dialog, command palette, …
+├── lib/                      Dates, formatting, focus trap, theme, preferences
+├── views/                    LoginView, DashboardView
+└── styles/main.css           Design tokens and shared styles
+```
+
+| Layer | Responsibility | Knows about |
+|---|---|---|
+| Route | URL, HTTP method, which middlewares run | Express |
+| Middleware | Authentication, role check, body validation | JWT, Zod |
+| Controller | Read the request, call the service, send the envelope | HTTP, not SQL |
+| Service | Business rules: life cycle, locking, derived fields | Neither HTTP nor SQL |
+| Repository | Every SQL statement, always parameterised | The `Db` interface only |
+
+### One request, end to end: "Pass QC on PO-2026-0014"
+
+1. The user clicks **Pass QC**. The orders store sends `PATCH /api/v1/orders/14` with `{ "status": "completed", "version": 3 }`: the version the user was looking at.
+2. `auth(planner, manager)` verifies the JWT and the role. A viewer gets `403` here.
+3. `validateRequest` checks the body against the shared schema.
+4. The service loads the order. If its version is no longer 3, it answers `409 VERSION_CONFLICT`. If Quality check → Completed were not allowed, it answers `409 INVALID_TRANSITION`.
+5. The repository runs, in **one transaction**:
+   `UPDATE orders SET status='completed', version=version+1, completed_on=today … WHERE id=14 AND version=3 AND status='quality_check' AND deleted_at IS NULL`
+   and then inserts the audit row into `order_events`. If another request changed the order a millisecond earlier, the `UPDATE` matches no row and the client gets a `409` instead of silently overwriting.
+6. The store shows a confirmation and refreshes the list and summary.
+
+## Data model
+
+```mermaid
+erDiagram
+  users ||--o{ orders : "created_by"
+  users ||--o{ order_events : "actor_id"
+  orders ||--o{ order_events : "order_id"
+
+  users {
+    integer id PK
+    text email UK "case-insensitive lookup"
+    text name
+    text password_hash "bcrypt, cost 12"
+    text role "viewer | planner | manager"
+    timestamptz created_at
+  }
+  orders {
+    integer id PK
+    text order_no UK "PO-YYYY-NNNN, from a sequence"
+    text product_name "2-120 chars"
+    integer quantity "1 to 1,000,000"
+    text status "pending | in_progress | on_hold | quality_check | completed | rejected | cancelled"
+    date due_date
+    date completed_on "set only when completed"
+    integer version "optimistic lock, starts at 1"
+    integer created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz deleted_at "soft delete"
+    integer deleted_by FK "set only when deleted"
+  }
+  order_events {
+    integer id PK
+    integer order_id FK "ON DELETE CASCADE"
+    text kind "created | status_changed | updated | deleted"
+    text from_status "null on creation"
+    text to_status
+    jsonb changes "field edits: before and after"
+    text note "reason for reject or cancel, max 300"
+    integer actor_id FK
+    timestamptz at
+  }
+```
+
+The database enforces the rules too, not only the API: `CHECK` constraints on name length, quantity range, status values and `version ≥ 1`, plus `completed_on IS NOT NULL` exactly when the status is completed and `deleted_by` only on deleted rows. Indexes: `(status, due_date)` for filtered lists and overdue counts and `(created_at DESC, id DESC)` for newest-first lists, both partial on live rows (`WHERE deleted_at IS NULL`), and `order_events(order_id, at)` for history. Schema changes are forward-only migrations (`001_initial_schema`, `002_statuses_edits_soft_delete`).
+
+Calendar dates are real `DATE` columns. Both drivers are configured to return them as `YYYY-MM-DD` strings rather than JavaScript `Date` objects: a `Date` is a moment in time, so it would shift a day on any server east of UTC.
+
+## API reference
+
+**Base path:** `/api/v1` is canonical. Every route also answers at `/api`, so the paths in the brief work as written: `GET /api/orders`, `POST /api/orders`, `PATCH /api/orders/:id`.
+
+**Authentication:** every route except sign-in and health needs `Authorization: Bearer <accessToken>`, the token returned by sign-in.
+
+**Envelope:** every response has the same shape.
+
+```jsonc
+// success
+{ "success": true, "message": "Orders retrieved successfully.", "meta": { "page": 1, "limit": 10, "total": 36, "totalPages": 4 }, "data": [ … ] }
+// failure
+{ "success": false, "message": "Some fields need attention.", "errorCode": "VALIDATION_ERROR",
+  "errorDetails": { "quantity": "Quantity must be a whole number greater than 0." } }
+```
+
+### Endpoints at a glance
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | anyone | Sign in; returns a token and the user |
+| `GET` | `/api/auth/me` | signed in | The signed-in user |
+| `GET` | `/api/orders` | signed in | **Retrieve a list of production orders** (paged, filtered, sorted) |
+| `GET` | `/api/orders/summary` | signed in | Figures for the dashboard overview |
+| `GET` | `/api/orders/:id` | signed in | One order with its full history |
+| `POST` | `/api/orders` | planner, manager | **Create a new production order** |
+| `PATCH` | `/api/orders/:id` | planner, manager | **Update an order**: its status, its details, or both |
+| `DELETE` | `/api/orders/:id` | manager | Delete an order (soft delete) |
+| `GET` | `/api/health` | anyone | Liveness check |
+
+### Authentication and users
+
+Users are created by the seed (one per role: manager, planner, viewer); there is no sign-up or user-management endpoint, because in a real plant users would come from the company's identity provider. Passwords are stored as bcrypt hashes.
+
+**`POST /api/auth/login`** signs a user in. Rate-limited to 10 attempts per 15 minutes per IP.
+
+```jsonc
+// request
+{ "email": "planner@plant.test", "password": "demo1234" }
+
+// 200
+{ "success": true, "message": "Signed in successfully.",
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIs…",
+    "expiresAt": "2026-12-14T13:52:14.534Z",
+    "user": { "id": 2, "email": "planner@plant.test", "name": "Dev Patel", "role": "planner" } } }
+
+// 401: wrong email or wrong password (one message for both)
+{ "success": false, "message": "Email or password is incorrect.", "errorCode": "UNAUTHORIZED" }
+```
+
+**`GET /api/auth/me`** returns the user the token belongs to: `{ "id": 2, "email": "planner@plant.test", "name": "Dev Patel", "role": "planner" }`. The dashboard uses it to restore a session after a reload.
+
+### Orders
+
+#### The order object
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | Internal id, used in URLs |
+| `orderNo` | string | Readable order ID, `PO-YYYY-NNNN`, assigned by the server |
+| `productName` | string | 2–120 characters, trimmed |
+| `quantity` | integer | 1 to 1,000,000 |
+| `status` | string | `pending`, `in_progress`, `on_hold`, `quality_check`, `completed`, `rejected`, `cancelled` |
+| `dueDate` | string | `YYYY-MM-DD` (a calendar date, no time zone) |
+| `completedOn` | string or null | Set when the order is completed |
+| `version` | integer | Goes up by one on every change; send it back to update safely |
+| `createdBy` | string | Name of the user who created it |
+| `createdAt`, `updatedAt` | string | ISO timestamps |
+| `overdue` | boolean | Open and past its due date, in the plant's time zone |
+| `priority` | object or null | `{ score, band, urgencyPoints, volumePoints, reasons[] }`; null for completed, rejected and cancelled orders |
+
+#### `GET /api/orders`: list production orders
+
+Query parameters (all optional):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `page`, `limit` | `1`, `10` | Paging; `limit` up to 100 |
+| `searchTerm` | | Order ID or product name, case-insensitive |
+| `status` | | One of the seven statuses |
+| `open` | | `true`: pending, in progress, on hold or quality check |
+| `overdue` | | `true`: open and past due |
+| `minPriority` | | Score from 0 to 100, for example `70` for high priority |
+| `minQuantity` | | For example `5000` for large runs |
+| `dueFrom`, `dueTo` | | Due-date range, `YYYY-MM-DD`; `dueFrom` may not be after `dueTo` |
+| `sortBy` | `priority` | `priority`, `dueDate`, `createdAt`, `quantity`, `productName`, `orderNo`, `status` |
+| `sortOrder` | `desc` for priority | `asc` or `desc` |
+
+Unknown parameters are rejected with `400`, so a typo never silently returns an unfiltered list.
+
+```jsonc
+// GET /api/orders?status=pending&limit=1  →  200
+{ "success": true, "message": "Orders retrieved successfully.",
+  "meta": { "page": 1, "limit": 1, "total": 7, "totalPages": 7 },
+  "data": [ {
+    "id": 5, "orderNo": "PO-2026-0005", "productName": "Motor mount MM-8", "quantity": 5000,
+    "status": "pending", "dueDate": "2026-12-16", "completedOn": null, "version": 1,
+    "createdBy": "Rina Okafor", "createdAt": "2026-11-23T12:21:40.434Z", "updatedAt": "2026-11-23T12:21:40.434Z",
+    "overdue": false,
+    "priority": { "score": 93, "band": "high", "urgencyPoints": 61, "volumePoints": 32,
+                  "reasons": ["Due in 2 days: urgency 93% → +61", "5,000 units: volume 92% → +32"] } } ] }
+```
+
+#### `GET /api/orders/summary`: dashboard figures
+
+```jsonc
+// 200 (abridged: dueSoon.days has one entry per day for 14 days)
+{ "success": true, "message": "Order summary retrieved successfully.",
+  "data": {
+    "total": 36, "open": 23,
+    "byStatus": { "pending": 7, "in_progress": 9, "on_hold": 4, "quality_check": 3, "completed": 9, "rejected": 2, "cancelled": 2 },
+    "overdue": 3, "dueThisWeek": 6, "highPriority": 12, "largeRuns": 10,
+    "unitsInProgress": 38090, "completedOnTime": 9, "onTimeRate": 1,
+    "dueSoon": {
+      "overdue": { "pending": 0, "in_progress": 2, "on_hold": 1, "quality_check": 0 },
+      "days": [ { "date": "2026-12-16", "counts": { "pending": 1, "in_progress": 1, "on_hold": 0, "quality_check": 1 } }, … ] } } }
+```
+
+#### `GET /api/orders/:id`: one order with its history
+
+Returns the order object plus `events`, oldest first. Each event records who did what and when: creation, status changes (with the reason for reject or cancel) and field edits with before and after values.
+
+```jsonc
+"events": [
+  { "id": 100, "kind": "created", "fromStatus": null, "toStatus": "pending", "changes": null, "note": null, "actor": "Dev Patel", "at": "2026-12-14T12:52:26.260Z" },
+  { "id": 101, "kind": "updated", "fromStatus": "pending", "toStatus": "pending", "changes": { "quantity": { "from": 40, "to": 60 } }, "note": null, "actor": "Dev Patel", "at": "2026-12-14T12:52:26.269Z" }
+]
+```
+
+#### `POST /api/orders`: create a production order
+
+```jsonc
+// request
+{ "productName": "Gearbox housing GH-3", "quantity": 40, "dueDate": "2027-01-15" }
+
+// 201, with header  Location: /api/orders/37
+{ "success": true, "message": "Order PO-2026-0037 created.",
+  "data": { "id": 37, "orderNo": "PO-2026-0037", "productName": "Gearbox housing GH-3", "quantity": 40,
+            "status": "pending", "dueDate": "2027-01-15", "version": 1, "overdue": false,
+            "priority": { "score": 14, "band": "low", … }, … } }
+
+// 400: every invalid field is reported at once
+{ "success": false, "message": "Some fields need attention.", "errorCode": "VALIDATION_ERROR",
+  "errorDetails": {
+    "productName": "Enter a product name of at least 2 characters.",
+    "quantity": "Quantity must be a whole number greater than 0.",
+    "dueDate": "Due date cannot be in the past." } }
+```
+
+New orders start as `pending`. The due date may not be in the past.
+
+#### `PATCH /api/orders/:id`: update an order
+
+One endpoint updates the status, the details, or both in one request and one transaction.
+
+| Body field | When |
+|---|---|
+| `status` | Move the order along its life cycle (table below) |
+| `note` | The reason; **required** to reject or cancel, up to 300 characters |
+| `productName`, `quantity`, `dueDate` | Edit the details; only open orders can be edited |
+| `version` | The version you are looking at. **Required** when editing details, recommended for status changes. If the order has changed since, the API answers `409 VERSION_CONFLICT` instead of overwriting. |
+
+Allowed status changes:
+
+| From | To |
+|---|---|
+| `pending` | `in_progress` (Start), `on_hold`, `rejected`, `cancelled` |
+| `in_progress` | `quality_check` (Send to QC), `on_hold`, `cancelled` |
+| `on_hold` | `in_progress` (Resume), `pending` (Back to queue), `cancelled` |
+| `quality_check` | `completed` (Pass QC), `in_progress` (Rework), `rejected` |
+| `completed` | `in_progress` (Reopen) |
+| `rejected` | `pending` (Reopen) |
+| `cancelled` | `pending` (Restore) |
+
+```jsonc
+// change status
+{ "status": "in_progress", "version": 1 }
+// edit details
+{ "quantity": 60, "dueDate": "2027-01-20", "version": 2 }
+// cancel, with the reason
+{ "status": "cancelled", "note": "Customer withdrew the order.", "version": 3 }
+
+// 200: the updated order, with version increased by one
+{ "success": true, "message": "Order PO-2026-0037 updated.", "data": { "id": 37, "status": "in_progress", "version": 2, … } }
+```
+
+Rules and errors:
+
+- A step the life cycle does not allow: `409 INVALID_TRANSITION`, for example `"PO-2026-0037 cannot move from In progress to Completed."`
+- Reject or cancel without a reason: `400 VALIDATION_ERROR` with `errorDetails.note`.
+- Editing a completed, rejected or cancelled order: `409 ORDER_LOCKED`; reopen it first.
+- A changed due date in the past: `400`. An overdue order can keep its existing date.
+- A stale `version`: `409 VERSION_CONFLICT`, `"PO-2026-0037 was changed by someone else. Reload to see the latest version."`
+- A request that changes nothing writes nothing and returns the order as it is.
+
+#### `DELETE /api/orders/:id?version=`: delete an order
+
+Managers only. Allowed for `pending`, `rejected` and `cancelled` orders; the order disappears from every list and count, and its history is kept. `version` is optional and works as in `PATCH`.
+
+```jsonc
+// 200
+{ "success": true, "message": "Order PO-2026-0038 deleted.", "data": { "id": 38, "orderNo": "PO-2026-0038" } }
+// 409: work has started, so cancel instead of deleting
+{ "success": false, "message": "PO-2026-0038 is in progress and cannot be deleted. Cancel it instead to keep its history.", "errorCode": "ORDER_LOCKED" }
+// 403: a planner or viewer
+{ "success": false, "message": "Your role (planner) is not allowed to do this. It needs: manager.", "errorCode": "FORBIDDEN" }
+```
+
+### Health
+
+**`GET /api/health`** reports that the API is up: `{ "success": true, "message": "Service is healthy.", "data": { "status": "ok", "time": "…" } }`.
+
+### Errors
+
+| Status | `errorCode` | When |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | A field, query parameter or id is invalid; `errorDetails` names each field |
+| 400 | `INVALID_JSON` | The body is not valid JSON |
+| 401 | `UNAUTHORIZED` | No token, an invalid or expired token, or wrong email/password (one message for both, so emails cannot be probed) |
+| 403 | `FORBIDDEN` | The role is not allowed: viewers cannot write, and only managers delete |
+| 404 | `NOT_FOUND` | No such order (or it was deleted), or no such route |
+| 409 | `INVALID_TRANSITION` | The life cycle does not allow that move |
+| 409 | `VERSION_CONFLICT` | Someone else changed the order first |
+| 409 | `ORDER_LOCKED` | Editing a closed order, or deleting an order that is not pending, rejected or cancelled |
+| 409 | `DUPLICATE` | A unique value already exists |
+| 413 | `PAYLOAD_TOO_LARGE` | The body is over 10 kB |
+| 429 | `TOO_MANY_REQUESTS` | Too many sign-in attempts from one address |
+| 500 | `INTERNAL_ERROR` | Anything unexpected. Logged on the server; the client never sees SQL or stack traces. |
+
+### Try it with curl
+
+```bash
+TOKEN=$(curl -s -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"planner@plant.test","password":"demo1234"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.accessToken')
+
+# list
+curl -s "localhost:3000/api/orders?status=pending&sortBy=dueDate&limit=5" -H "Authorization: Bearer $TOKEN"
+
+# create
+curl -s -X POST localhost:3000/api/orders -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"productName":"Gearbox housing GH-3","quantity":40,"dueDate":"2027-01-15"}'
+
+# update the status, then edit the details
+curl -s -X PATCH localhost:3000/api/orders/1 -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"status":"in_progress","version":1}'
+curl -s -X PATCH localhost:3000/api/orders/1 -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"quantity":60,"version":2}'
+```
+
+## The priority score
+
+The brief's optional "AI-driven feature" is a **priority score from 0 to 100**. It is rule-based and fully explainable: every order shows the reasons behind its number.
+
+```
+urgency = 1                      if due today or overdue
+        = max(0, 1 − days / 30)  otherwise          (nothing due in 30+ days is urgent)
+volume  = min(1, log10(quantity) / 4)               (10,000 units or more counts as full volume)
+
+score   = round(65 × urgency) + round(35 × volume)
+band    = High ≥ 70 · Medium ≥ 40 · Low below 40     (completed, rejected and cancelled orders have no score)
+```
+
+Example: 2,500 units due in 14 days → urgency 53% → **+35**, volume 85% → **+30**, score **65 (Medium)**.
+
+Why this shape: deadlines matter more than size (65/35); the log scale stops one huge order from swamping everything; urgency is a straight line over 30 days so planners can predict the score. The function lives in `shared/priority.ts` and runs in the browser (live preview in the form) and on the server. For sorting, the same formula is written in SQL (`order.repository.ts`), and a test checks that the SQL order matches the TypeScript scores exactly.
+
+A trained model could replace the formula later behind the same `priority` field, using real signals such as machine load, material availability and customer tier. The rule-based version gives a baseline to measure that model against.
+
+## Security
+
+- **Authentication:** JWT, HS256, 1-hour expiry, issuer and audience checked, algorithm pinned (an unsigned `alg: none` token is rejected). The API refuses to start in production without a secret of at least 32 characters.
+- **Authorisation:** every order route requires a token; writes require `planner` or `manager`, and delete requires `manager`. The role is checked on the server for every request.
+- **Passwords:** bcrypt with cost 12. An unknown email is still compared against a decoy hash, so a failed sign-in takes the same time whether or not the email exists, and both failures return the same message.
+- **Brute force:** 10 sign-in attempts per IP per 15 minutes (`trust proxy` is set so Vercel's real client IP is used).
+- **Input:** strict Zod schemas (unknown fields rejected), 10 kB body limit, every SQL value bound as a parameter, `LIKE` wildcards in searches escaped, sort columns taken from a whitelist.
+- **Headers:** `helmet` defaults, `X-Powered-By` removed, CORS off unless origins are configured.
+- **Errors:** one handler; unexpected errors are logged and answered with a generic message.
+- **Session storage (trade-off):** the dashboard keeps the token in `sessionStorage`, which is cleared when the tab closes. An `httpOnly` cookie would hide the token from scripts but needs CSRF protection; with a one-hour token, strict input handling and no third-party scripts, this is a reasonable trade-off for now and is listed as an improvement below.
+
+## Technical choices
+
+| Choice | Why | Alternatives considered |
+|---|---|---|
+| **PostgreSQL** | Vercel functions have no persistent disk, so a SQLite file would be lost between invocations. Postgres has free hosted tiers, real `DATE` types, `CHECK` constraints, transactions and row-level compare-and-set, all used here. | SQLite (the brief's suggestion) does not survive serverless; MongoDB lacks the relational constraints an ERP needs. |
+| **PGlite** for local development and tests | Real PostgreSQL compiled to WebAssembly: reviewers run the project with no database install, and tests run the same SQL as production. CI also runs the suite against a real PostgreSQL 17 server. | Docker Postgres (extra setup for reviewers), SQLite in tests (different SQL dialect). |
+| **`pg` + repository layer, no ORM** | The schema is small, the priority sort and the compare-and-set update are clearer as SQL, and every statement is visible and parameterised in one file per module. | Prisma or Drizzle: useful at a larger scale, but more weight than three tables need. |
+| **Zod schemas in `shared/`** | One definition gives the form and the API the same rules and the same messages, and TypeScript types come from it. | Separate validation on each side drifts apart. |
+| **Module pattern** | Each feature keeps its routes, controller, service, validation and repository together, so features grow and split independently. | Layer-first folders scatter one feature across the tree. |
+| **Express 5** | Forwards errors from `async` handlers to the error middleware, so no `catchAsync` wrapper is needed. | Express 4 + wrapper; Fastify (faster, but the brief recommends Express). |
+| **Vitest** (instead of Jest) | Native ESM and TypeScript with no transform setup, and one config for both Node and Vue tests. Its API is Jest-compatible (`describe`, `it`, `expect`, `vi`). | Jest's ESM support is still experimental; Mocha needs extra assertion and mocking libraries. |
+| **Supertest** | Tests the real Express app through HTTP without opening a port. | Calling controllers directly skips middleware, which is where auth and validation live. |
+| **Pinia** | The official Vue 3 store; typed, small and simpler than Vuex. | Vuex 4 (maintenance mode). |
+| **No UI framework** | One page with a specific approved design; hand-written CSS with tokens keeps the bundle small (76 kB gzipped JS) and exactly on-design. The same tokens drive the light and dark themes. A small focus-trap helper gives drawers and dialogs Escape handling and focus return. | shadcn-vue or Vuetify: useful for many screens, but they would fight the custom design. |
+| **No router** | Two screens (sign-in and dashboard), chosen by session state. | `vue-router` adds weight without a second page to route to. |
+| **bcryptjs** | Pure JavaScript, so it runs on serverless with no native build step. | `bcrypt` (native addon) or argon2. |
+| **One Vercel project** | Frontend and API deploy together from one repository, share one origin (no CORS) and one set of types. | Separate frontend and backend hosts (Vercel + Render). |
+
+## Testing strategy
+
+**95 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
+
+| Level | What | Files | Count |
+|---|---|---|---|
+| Unit: shared rules | Validation messages and limits, the seven-status life cycle and which moves need a reason, the update schema, list filters and defaults, date helpers, priority formula examples and edge cases | `shared/*.test.ts` | 28 |
+| Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, 404s, security headers | `server/test/*.test.ts` | 47 |
+| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors | `client/test/*.test.ts` | 20 |
+
+Principles:
+- **Test behaviour through the public surface.** API tests send HTTP requests and read responses, so middleware, validation, SQL and error mapping are all exercised together.
+- **Real database, not mocks.** Mocked SQL would not catch a wrong constraint, a bad index or a date that shifts a day. Tests use in-memory PGlite (fast, isolated); CI also runs the API suite on PostgreSQL 17.
+- **Deterministic time.** "Today" is pinned in tests, so due-date rules never depend on when the suite runs.
+- **Concurrency is tested at the point where it is enforced.** The compare-and-set test fires two identical updates at once and asserts that exactly one succeeds and one history row is written.
+
+Run them with `npm test`, or `npx vitest run --project server` / `--project client`.
+
+Not yet automated: end-to-end browser tests (the flows were checked by scripted clicks in headless Chrome during development; Playwright would make that repeatable) and load tests (k6 against the list endpoint with 100k+ orders).
+
+## Scalability and the path to microservices
+
+### What is already in place
+
+- **The database does the heavy work.** Filtering, search, sorting (including the priority score) and pagination run in SQL. The browser only ever receives one page.
+- **Indexes match the queries:** `(status, due_date)`, `(created_at DESC, id DESC)` and `order_events(order_id, at)`.
+- **The API holds no state.** Sessions live in the JWT, so any instance can serve any request. On Vercel, instances scale out automatically.
+- **Connections are bounded.** Each instance's pool is capped (3 on serverless), and the docs recommend a pooler (Neon/Supabase pooled endpoint or RDS Proxy).
+- **Correct under concurrency.** Optimistic locking means simultaneous edits never overwrite each other, without holding locks.
+- **The audit table is an event log.** `order_events` records every change in the same transaction as the change itself, which is the foundation for the event-driven design below.
+
+### Next steps as volume grows (thousands → millions of orders)
+
+1. **Keyset pagination** (`WHERE (due_date, id) > (…)`) instead of `OFFSET` for deep pages, and an estimated or cached total count.
+2. **Priority at scale.** The score depends on today's date, so it cannot be indexed directly. Options: store a `priority_score` column refreshed by a nightly job and on every write, or keep sorting open orders only (closed orders sink, and open orders stay a small share of the table).
+3. **Full-text search** with a `pg_trgm` index on `product_name` and `order_no` once `ILIKE` scans become slow.
+4. **Caching.** The summary endpoint is read far more than orders change: cache it in Redis for a few seconds and clear it on writes. Add `ETag` headers for conditional GETs.
+5. **Read replicas** for list and summary queries; writes stay on the primary.
+6. **Partition `order_events` by month** and archive old completed orders.
+7. **Shared rate-limit store** (Redis) once more than one long-lived instance runs, since the in-memory limiter is per instance.
+8. **Observability:** structured JSON logs with a request id, metrics (latency, error rate, 409 rate), tracing with OpenTelemetry.
+
+### Splitting into services
+
+The module boundaries already match service boundaries, so the split can happen one module at a time without a rewrite.
+
+```mermaid
+flowchart LR
+  Client[Dashboard / other clients] --> GW[API gateway<br/>routing · rate limits · auth check]
+  GW --> ID[Identity service<br/>users · roles · issues JWT RS256]
+  GW --> ORD[Order service<br/>orders · life cycle · priority]
+  ORD --> ODB[(Orders DB)]
+  ORD -- outbox --> BUS{{Event bus<br/>Kafka / NATS / SQS}}
+  BUS --> SCH[Scheduling / MES<br/>machine & shift planning]
+  BUS --> INV[Inventory<br/>reserve materials]
+  BUS --> NOTIF[Notifications<br/>late-order alerts]
+  BUS --> AN[Analytics<br/>on-time rate, throughput]
+  ID -. JWKS public keys .-> GW
+  ID -. JWKS public keys .-> ORD
+```
+
+- **Identity service** issues tokens signed with a private key (RS256) and publishes the public keys (JWKS), so every service verifies tokens on its own with no shared secret.
+- **Order service** owns `orders` and `order_events` and nothing else; no other service reads its tables.
+- **Events through a transactional outbox:** the order change and an outbox row are written in one transaction, and a relay publishes `OrderCreated`, `OrderStatusChanged` and `OrderCompleted`. Events cannot be lost or sent for a change that rolled back. Consumers are idempotent (keyed by event id).
+- **Other modules react to events** instead of calling each other: inventory reserves materials when an order starts, notifications alert a planner when an order becomes overdue, analytics builds the on-time rate.
+- **The contract becomes versioned:** `shared/` turns into an OpenAPI spec and a published types package; `/api/v1` lets `/api/v2` run beside it during migrations.
+- **Migration path (strangler pattern):** put the gateway in front of the current app, move Identity out first (the least coupled), then Orders, routing traffic per path as each service goes live.
+
+### Known improvements
+
+- `httpOnly` cookie session with CSRF protection and refresh-token rotation.
+- An admin view to restore soft-deleted orders.
+- Real-time updates (Server-Sent Events) so other users' changes appear without refreshing.
+- Playwright end-to-end tests and an accessibility audit with axe in CI.
+
+## Assumptions
+
+- **One plant, one time zone.** `PLANT_TIME_ZONE` decides "today", so "overdue" means the same thing for everyone regardless of their browser.
+- **Order ID** is a readable number assigned by the server (`PO-2026-0001`), unique and never reused. The database id stays internal.
+- **"Toggle status"** is read as a production life cycle rather than a free toggle: Pending → In progress → Quality check → Completed. Work can be put on hold and resumed, sent back from quality check for rework, rejected (when pending, or when it fails quality check) or cancelled (when pending, in progress or on hold). Completed reopens to In progress; rejected and cancelled can be restored to Pending. Skipping steps, such as Pending straight to Completed, is not allowed.
+- **Reject and cancel need a reason**, recorded in the history, because someone will later ask why.
+- **A new order** cannot be due in the past, but an existing order can become overdue. Overdue is shown, never blocked.
+- **Quantity** is whole units from 1 to 1,000,000. Product names are 2–120 characters, trimmed.
+- **Delete is a soft delete, for managers only,** and only for orders that never went into production or were stopped (pending, rejected, cancelled). The order disappears from every list and count; its history stays for audit. Work that started should be cancelled, not deleted.
+- **Only open orders can be edited.** Closed orders are locked until reopened, so a finished record cannot change silently.
+- **Roles:** manager, planner and viewer. Planner and manager can create, edit and change status; only the manager can delete.
+- **Demo accounts** are seeded for review. In a real deployment, users would come from the company's identity provider.
+- **The priority score is a heuristic**, not a trained model. It is labelled as a score with its reasons, never as a prediction.
+
+## For non-technical stakeholders
+
+Today a production manager often keeps orders in spreadsheets, emails and whiteboards, and spends the first part of each day working out what is late, what is next and who changed what. This dashboard does that routine work automatically. It keeps every order in one place everyone sees the same way. It checks each new order as it is entered, so mistakes like a negative quantity or a date in the past are caught on the spot. It ranks orders by a priority score that combines how soon each one is due with how large it is, and shows the reason for every score. It flags late work the moment it becomes late, and it records every status change with who made it and when. The manager no longer spends the morning compiling the picture; they start the day with it and spend their time on the decisions only a person can make. This is the step SuDu AI's goal of automating 80% of routine operations depends on: routine checks, ranking and record-keeping are handled by the system, and the same order data can later drive machine scheduling, material ordering and late-order alerts without anyone retyping it.
+
+---
+
+## AI Usage Log
+
+**Tool:** Claude Code (Anthropic), an AI coding assistant working in my editor and terminal on this repository.
+
+**How I used it:** I defined each feature, its constraints and the quality bar, and reviewed every result. The assistant wrote code and documents and ran the typecheck, the tests, the build and browser checks; I accepted, corrected or rejected each change. The table lists the prompt behind each feature.
+
+| Feature | Prompt | Review and outcome |
+|---|---|---|
+| Scope and plan | "Read the pre-task brief and produce a plan that covers every required and optional item. Build a clickable prototype of the dashboard first so we can agree on the screens and the user flows before writing production code." | Agreed scope and flows on the prototype; its rules became the specification. |
+| Visual design | "Design the dashboard for a manufacturing ERP: a clean, professional interface with no gradients, glows or decorative effects. Use colour only to carry meaning, such as order status and lateness, and reserve the accent colour for primary actions." | Chose the final direction after several iterations; implemented with design tokens in `client/src/styles/main.css`. |
+| Stack and hosting | "Use Vue 3 with Pinia for the frontend, Node.js with Express for the API and PostgreSQL for the database. Structure it as one repository that deploys to Vercel as a single project, with the database on a hosted provider such as Neon, Supabase or Amazon RDS." | Replaced the initial SQLite proposal with PostgreSQL, since a file database does not persist on serverless hosting. |
+| Engineering standards | "Write production-quality code: clean, typed and consistent, with validation on every input, no leaked internal errors, secure authentication and role-based authorisation." | Applied as acceptance criteria to every later feature. |
+| Backend structure | "Restructure the backend into a feature-module layout. Under `src/app/modules/`, give each feature (Auth, User, Order, Health) its own folder with `<feature>.routes.ts`, `.controller.ts`, `.service.ts`, `.validation.ts`, `.constant.ts`, `.interface.ts` and `.repository.ts`, creating only the files the feature needs. Routes only wire middleware to controllers. Controllers read the request and send the `{ success, message, meta, data }` envelope. Services hold the business rules. Repositories hold all SQL. Cross-cutting code lives beside the modules: `middlewares/` (auth, request validation, not found, global error handler), `errors/` (ApiError), and `routes/index.ts`, which mounts every module under `/api/v1`." | Rebuilt in that structure; SQL kept in repositories, business rules in services. |
+| Database schema | "Design a normalised PostgreSQL schema for users, orders and an order history table. Use DATE for calendar dates and TIMESTAMPTZ for moments, enforce rules with CHECK constraints, add the indexes the list and summary queries need, and manage changes with versioned migrations." | Confirmed real DATE columns and named PostgreSQL error codes instead of raw numeric codes. |
+| REST API | "Implement GET and POST /api/orders and PATCH /api/orders/:id with pagination, search, filtering and sorting, request validation and consistent error responses with correct HTTP status codes." | Reviewed the endpoints and error codes; covered by API tests. |
+| Authentication | "Add JWT authentication with viewer, planner and manager roles. Hash passwords with bcrypt, rate-limit sign-in, check issuer, audience and expiry, and enforce every role on the server." | Checked the token edge cases (expired, wrong audience, unsigned) in tests. |
+| Priority score | "Add an explainable priority score from 0 to 100 that combines how soon an order is due with its size. Show the reasons behind each score, and keep the sort order in SQL identical to the TypeScript formula." | Kept rule-based and transparent; a test asserts SQL and TypeScript agree. |
+| Order life cycle | "Extend the status model to reflect real production: pending, in progress, on hold, quality check, completed, rejected and cancelled. Define the allowed transitions once and share them between API and UI, and require a reason to reject or cancel." | Defined in `shared/orders.ts`; migration 002 widens the database constraint. |
+| Edit and delete | "Allow orders to be edited and deleted. Use optimistic locking for edits, lock closed orders, record every change in the history, and restrict deletion to managers as a soft delete that keeps the audit trail." | Added PATCH edits, `ORDER_LOCKED`, manager-only soft delete, and Edit/Delete on each table row. |
+| Dashboard UI | "Match the approved design: an overview with KPIs, a 14-day due chart and a status breakdown, a sortable and filterable order table with a board view, and drawers for creating, editing and viewing orders." | Verified in a browser at desktop and phone widths. |
+| Overlay visibility | "Drawers and dialogs do not stand out from the page. Give them a raised surface, a visible edge and a stronger backdrop." | Fixed with dedicated surface and backdrop tokens. |
+| Themes | "Add a light theme modelled on the SuDu operations screens and make it the default. Keep dark mode as an option, softened for readability, with the user's choice remembered." | Both themes share one set of tokens; checked for contrast. |
+| Chart readability | "Improve the 14-day chart: use the full card height, place each count directly above its bar, add guide lines and separate the overdue column." | Re-checked in both themes. |
+| Sign-in experience | "Make the demo accounts the most visible part of the sign-in page: large buttons that sign in with one click and state what each role can do." | One-click sign-in for manager, planner and viewer. |
+| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 95 tests; CI on every push. |
+| Documentation | "Write the README: setup, configuration, deployment, architecture, data model, API reference, testing strategy, scalability and the path to microservices, assumptions, a summary for non-technical stakeholders, and this log." | This file. |
+| Version control | "Commit under my GitHub account on a single main branch, in at most 20 well-scoped commits with descriptive messages." | One branch; each commit tested before it was made. |
+
+**Takeaways**
+
+- **Constraints first, then review.** The best results came after stating what the assistant could not infer: serverless hosting (so no SQLite), my team's module pattern, and correct date types.
+- **Verification is part of the work.** Every change was followed by a typecheck, the test suite and, for UI changes, a browser check before it was committed.
+- **Ownership stays with me.** I can explain every decision in this README; where a first version fell short, I had it changed.
