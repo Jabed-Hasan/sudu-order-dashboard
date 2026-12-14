@@ -122,8 +122,7 @@ async function submit() {
   saving.value = true;
   try {
     if (props.order) {
-      const saved = await store.editOrder(props.order, changes.value);
-      toasts.success(`${saved.orderNo} saved.`);
+      await store.editOrder(props.order, changes.value);
       close();
       return;
     }

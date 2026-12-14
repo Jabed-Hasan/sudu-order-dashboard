@@ -203,6 +203,20 @@ export const useOrdersStore = defineStore('orders', () => {
     if (reload) await refresh();
   }
 
+  /**
+   * After a write reloads the list, an order that no longer matches the active
+   * filters drops out of it. Says so, so the change does not look lost.
+   */
+  function leftViewNote(id: number, wasListed: boolean): string {
+    if (!wasListed || orders.value.some((order) => order.id === id)) return '';
+    if (query.view !== 'all') {
+      const label = SAVED_VIEWS.find((view) => view.id === query.view)?.label ?? 'this view';
+      return ` It no longer matches "${label}", so it left this list.`;
+    }
+    if (query.status || query.day || query.searchTerm.trim()) return ' It no longer matches your filters, so it left this list.';
+    return ' Its place in the sort order changed, so it moved to another page.';
+  }
+
   async function createOrder(input: CreateOrderInput): Promise<Order> {
     const { data } = await ordersApi.create(input);
     await afterWrite();
@@ -213,8 +227,10 @@ export const useOrdersStore = defineStore('orders', () => {
   async function editOrder(order: Order, changes: Pick<UpdateOrderInput, 'productName' | 'quantity' | 'dueDate'>): Promise<Order> {
     markBusy(order.id, true);
     try {
+      const wasListed = orders.value.some((candidate) => candidate.id === order.id);
       const { data } = await ordersApi.update(order.id, { ...changes, version: order.version });
       await afterWrite();
+      toasts.success(`${order.orderNo} saved.${leftViewNote(order.id, wasListed)}`);
       return data;
     } finally {
       markBusy(order.id, false);
@@ -239,7 +255,7 @@ export const useOrdersStore = defineStore('orders', () => {
         reverse && reverse.kind !== 'stop'
           ? { label: 'Undo', run: () => void changeStatus(data, from, { quiet: false }) }
           : undefined;
-      toasts.success(`${order.orderNo} is now ${STATUS_LABELS[to]}.`, undo);
+      toasts.success(`${order.orderNo} is now ${STATUS_LABELS[to]}.${leftViewNote(order.id, Boolean(row))}`, undo);
       return data;
     } catch (error) {
       if (row) row.status = from;

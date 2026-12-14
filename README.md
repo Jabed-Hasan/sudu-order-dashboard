@@ -62,7 +62,7 @@ Roles: a **viewer** can read everything but sees no write controls; a **planner*
 | Database | PostgreSQL; schema in `server/src/database/migrations.ts`, seed data in `server/src/database/seed.ts` |
 | Error handling with proper status codes | `server/src/app/middlewares/globalErrorHandler.ts`; see [error codes](#errors) |
 | At least two backend unit tests | 75 server-side tests (`server/test/`, `shared/*.test.ts`) |
-| Optional frontend test | 20 client tests (`client/test/`) |
+| Optional frontend test | 22 client tests (`client/test/`) |
 | Testing strategy | [Testing strategy](#testing-strategy) |
 | Scalability and microservices plan | [Scalability](#scalability-and-the-path-to-microservices) |
 | README sections, stakeholder paragraph | This file |
@@ -99,7 +99,7 @@ To use your own PostgreSQL instead, set `DATABASE_URL` in `.env` (copy `.env.exa
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (watch mode) + dashboard with hot reload |
-| `npm test` | All 95 tests (API, shared rules, components) |
+| `npm test` | All 97 tests (API, shared rules, components, store) |
 | `npm run typecheck` | TypeScript checks for server and client |
 | `npm run build` | Typecheck the client and build it into `dist/` |
 | `npm run db:migrate` | Create or update the schema in the target database |
@@ -142,30 +142,37 @@ One Vercel project serves both halves: Vite builds the dashboard into `dist/`, a
 
 ## Architecture
 
+The whole project is three parts: the dashboard in the browser, the Express API, and one PostgreSQL database. Both the dashboard and the API are deployed as one Vercel project.
+
+```mermaid
+flowchart TB
+  User(["Manager, planner or viewer"])
+  App["<b>Dashboard</b><br/>Vue 3 + Pinia"]
+
+  subgraph API["<b>Express API</b> · /api/v1"]
+    direction LR
+    AuthAPI["<b>Auth and user API</b><br/>POST /auth/login<br/>GET /auth/me"]
+    OrdersAPI["<b>Orders API</b><br/>GET /orders<br/>POST /orders<br/>PATCH /orders/:id<br/>DELETE /orders/:id<br/>GET /orders/summary"]
+    HealthAPI["<b>Health API</b><br/>GET /health"]
+  end
+
+  DB[("<b>PostgreSQL</b><br/>users · orders · order_events")]
+
+  User --> App
+  App -- "requests with the sign-in token" --> API
+  AuthAPI --> DB
+  OrdersAPI --> DB
+  HealthAPI --> DB
+```
+
+Every request to the Orders API takes the same path through the server:
+
 ```mermaid
 flowchart LR
-  subgraph Browser
-    UI[Vue 3 components] --> Stores[Pinia stores<br/>auth · orders · ui · toasts]
-    Stores --> HTTP[api/http.ts<br/>fetch + envelope + 401 handling]
-  end
-
-  HTTP -- "HTTPS /api/v1/*<br/>Bearer JWT" --> Express
-
-  subgraph Vercel["Vercel project (one repo)"]
-    Static[(dist/ static files)]
-    subgraph Express["Express app (serverless function)"]
-      MW[helmet · JSON 10kb · rate limit] --> Routes[moduleRoutes<br/>/auth · /orders · /health]
-      Routes --> Auth[auth middleware<br/>JWT + role check]
-      Auth --> Validate[validateRequest<br/>shared Zod schema]
-      Validate --> Controller[controller] --> Service[service<br/>business rules] --> Repo[repository<br/>SQL only]
-    end
-  end
-
-  Repo --> DB[(PostgreSQL<br/>Neon · Supabase · RDS)]
-  Shared[[shared/<br/>schemas · status rules · priority]] -.used by.-> UI
-  Shared -.used by.-> Validate
-  Shared -.used by.-> Service
+  R["Request"] --> T["Check sign-in<br/>and role"] --> V["Validate<br/>the input"] --> B["Apply business rules<br/>(status flow, locking)"] --> S["Read or write<br/>the database"] --> A["Response"]
 ```
+
+The validation rules, statuses and priority formula live in `shared/`, so the dashboard and the API use the same code for them.
 
 ### Layers
 
@@ -294,7 +301,7 @@ Calendar dates are real `DATE` columns. Both drivers are configured to return th
 | `POST` | `/api/orders` | planner, manager | **Create a new production order** |
 | `PATCH` | `/api/orders/:id` | planner, manager | **Update an order**: its status, its details, or both |
 | `DELETE` | `/api/orders/:id` | manager | Delete an order (soft delete) |
-| `GET` | `/api/health` | anyone | Liveness check |
+| `GET` | `/api/health` | anyone | API and database check |
 
 ### Authentication and users
 
@@ -477,7 +484,7 @@ Managers only. Allowed for `pending`, `rejected` and `cancelled` orders; the ord
 
 ### Health
 
-**`GET /api/health`** reports that the API is up: `{ "success": true, "message": "Service is healthy.", "data": { "status": "ok", "time": "…" } }`.
+**`GET /api/health`** runs `SELECT 1` against the database, so a `200` means both the API and its database are working: `{ "success": true, "message": "Service is healthy.", "data": { "status": "ok", "time": "…" } }`. If the database cannot be reached, the request fails with a `500`.
 
 ### Errors
 
@@ -566,13 +573,13 @@ A trained model could replace the formula later behind the same `priority` field
 
 ## Testing strategy
 
-**95 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
+**97 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
 
 | Level | What | Files | Count |
 |---|---|---|---|
 | Unit: shared rules | Validation messages and limits, the seven-status life cycle and which moves need a reason, the update schema, list filters and defaults, date helpers, priority formula examples and edge cases | `shared/*.test.ts` | 28 |
 | Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, 404s, security headers | `server/test/*.test.ts` | 47 |
-| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors | `client/test/*.test.ts` | 20 |
+| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors; the store message when a status change takes an order out of the current view | `client/test/*.test.ts` | 22 |
 
 Principles:
 - **Test behaviour through the public surface.** API tests send HTTP requests and read responses, so middleware, validation, SQL and error mapping are all exercised together.
@@ -593,7 +600,7 @@ Not yet automated: end-to-end browser tests (the flows were checked by scripted 
 - **The API holds no state.** Sessions live in the JWT, so any instance can serve any request. On Vercel, instances scale out automatically.
 - **Connections are bounded.** Each instance's pool is capped (3 on serverless), and the docs recommend a pooler (Neon/Supabase pooled endpoint or RDS Proxy).
 - **Correct under concurrency.** Optimistic locking means simultaneous edits never overwrite each other, without holding locks.
-- **The audit table is an event log.** `order_events` records every change in the same transaction as the change itself, which is the foundation for the event-driven design below.
+- **The audit table is an event log.** `order_events` records every change in the same transaction as the change itself, which the service split below can build on.
 
 ### Next steps as volume grows (thousands → millions of orders)
 
@@ -608,29 +615,21 @@ Not yet automated: end-to-end browser tests (the flows were checked by scripted 
 
 ### Splitting into services
 
-The module boundaries already match service boundaries, so the split can happen one module at a time without a rewrite.
+This is a plan, not something built in this project. Today the project is one API with one database. Its modules (`Auth`, `User`, `Order`) already match the services below, so each one can move out on its own, without a rewrite.
 
 ```mermaid
-flowchart LR
-  Client[Dashboard / other clients] --> GW[API gateway<br/>routing · rate limits · auth check]
-  GW --> ID[Identity service<br/>users · roles · issues JWT RS256]
-  GW --> ORD[Order service<br/>orders · life cycle · priority]
-  ORD --> ODB[(Orders DB)]
-  ORD -- outbox --> BUS{{Event bus<br/>Kafka / NATS / SQS}}
-  BUS --> SCH[Scheduling / MES<br/>machine & shift planning]
-  BUS --> INV[Inventory<br/>reserve materials]
-  BUS --> NOTIF[Notifications<br/>late-order alerts]
-  BUS --> AN[Analytics<br/>on-time rate, throughput]
-  ID -. JWKS public keys .-> GW
-  ID -. JWKS public keys .-> ORD
+flowchart TB
+  App["Dashboard"] --> GW["Entry point<br/>sends each request to the right service"]
+  GW --> AuthS["<b>Auth service</b><br/>today: the Auth and User modules"]
+  GW --> OrderS["<b>Orders service</b><br/>today: the Order module"]
+  AuthS --> UDB[("Users database")]
+  OrderS --> ODB[("Orders database")]
 ```
 
-- **Identity service** issues tokens signed with a private key (RS256) and publishes the public keys (JWKS), so every service verifies tokens on its own with no shared secret.
-- **Order service** owns `orders` and `order_events` and nothing else; no other service reads its tables.
-- **Events through a transactional outbox:** the order change and an outbox row are written in one transaction, and a relay publishes `OrderCreated`, `OrderStatusChanged` and `OrderCompleted`. Events cannot be lost or sent for a change that rolled back. Consumers are idempotent (keyed by event id).
-- **Other modules react to events** instead of calling each other: inventory reserves materials when an order starts, notifications alert a planner when an order becomes overdue, analytics builds the on-time rate.
-- **The contract becomes versioned:** `shared/` turns into an OpenAPI spec and a published types package; `/api/v1` lets `/api/v2` run beside it during migrations.
-- **Migration path (strangler pattern):** put the gateway in front of the current app, move Identity out first (the least coupled), then Orders, routing traffic per path as each service goes live.
+- **Each service owns its data.** The Orders service owns `orders` and `order_events`; the Auth service owns `users`. Neither reads the other's tables.
+- **Sign-in stays the same for the dashboard.** The Auth service issues the token, and the Orders service checks it without calling the Auth service on every request.
+- **New features plug in later.** If the plant adds scheduling, stock or late-order alerts, the Orders service can publish "order created" and "status changed" messages for them. The `order_events` table already records every one of these changes.
+- **One step at a time.** Put the entry point in front of the current API, move Auth out first (it is the simplest), then Orders.
 
 ### Known improvements
 
@@ -683,12 +682,5 @@ Today a production manager often keeps orders in spreadsheets, emails and whiteb
 | Themes | "Add a light theme modelled on the SuDu operations screens and make it the default. Keep dark mode as an option, softened for readability, with the user's choice remembered." | Both themes share one set of tokens; checked for contrast. |
 | Chart readability | "Improve the 14-day chart: use the full card height, place each count directly above its bar, add guide lines and separate the overdue column." | Re-checked in both themes. |
 | Sign-in experience | "Make the demo accounts the most visible part of the sign-in page: large buttons that sign in with one click and state what each role can do." | One-click sign-in for manager, planner and viewer. |
-| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 95 tests; CI on every push. |
+| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 97 tests; CI on every push. |
 | Documentation | "Write the README: setup, configuration, deployment, architecture, data model, API reference, testing strategy, scalability and the path to microservices, assumptions, a summary for non-technical stakeholders, and this log." | This file. |
-| Version control | "Commit under my GitHub account on a single main branch, in at most 20 well-scoped commits with descriptive messages." | One branch; each commit tested before it was made. |
-
-**Takeaways**
-
-- **Constraints first, then review.** The best results came after stating what the assistant could not infer: serverless hosting (so no SQLite), my team's module pattern, and correct date types.
-- **Verification is part of the work.** Every change was followed by a typecheck, the test suite and, for UI changes, a browser check before it was committed.
-- **Ownership stays with me.** I can explain every decision in this README; where a first version fell short, I had it changed.
