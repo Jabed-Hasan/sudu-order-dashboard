@@ -13,7 +13,6 @@ const PATHS = {
   x: 'M6 6l12 12M18 6L6 18',
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
-  key: 'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8',
   cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   box: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   alert: 'M12 4l9 16H3zM12 10v4M12 17h.01',

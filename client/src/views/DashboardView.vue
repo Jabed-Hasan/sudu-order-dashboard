@@ -141,7 +141,7 @@ useLiveUpdates(store.checkForChanges);
             <button type="button" :aria-pressed="store.layout === 'table'" @click="store.layout = 'table'"><AppIcon name="table" :size="16" />Table</button>
             <button type="button" :aria-pressed="store.layout === 'board'" @click="store.layout = 'board'"><AppIcon name="board" :size="16" />Board</button>
           </div>
-          <div v-if="store.layout === 'table'" class="seg" role="group" aria-label="Row density">
+          <div v-if="store.layout === 'table'" class="seg density" role="group" aria-label="Row density">
             <button type="button" :aria-pressed="store.density === 'comfortable'" aria-label="Comfortable rows" title="Comfortable rows" @click="store.density = 'comfortable'">
               <AppIcon name="rows" :size="16" />
             </button>
@@ -178,11 +178,14 @@ useLiveUpdates(store.checkForChanges);
           v-if="store.layout === 'board'"
           :orders="store.orders"
           :can-write="auth.canWrite"
+          :can-delete="auth.canDelete"
           :busy-ids="store.busyIds"
           :search-term="query.searchTerm"
           :today="store.today"
           @open="(order) => ui.openDetail(order.id)"
           @status="onStatus"
+          @edit="ui.openEdit"
+          @remove="(order) => (ui.confirmation = { kind: 'delete', order })"
         />
         <OrdersTable
           v-else
@@ -228,7 +231,10 @@ useLiveUpdates(store.checkForChanges);
           {{ auth.canWrite ? 'Drag a card, or use its buttons, to change status.' : '' }}
         </span>
       </div>
+      <div v-if="store.layout === 'board' && auth.canWrite" class="mnew">
+        <button type="button" class="btn primary" @click="ui.openCreate()"><AppIcon name="plus" />New order</button>
+      </div>
     </section>
-    <p class="note">Press {{ MOD_KEY }} K to search or run any command, and ? for keyboard shortcuts.</p>
+    <p class="note">Press {{ MOD_KEY }} K to search or run any command.</p>
   </div>
 </template>

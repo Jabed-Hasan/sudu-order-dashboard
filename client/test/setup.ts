@@ -1,4 +1,4 @@
-import { afterEach, vi } from 'vitest';
+import { afterEach, jest } from '@jest/globals';
 
 /**
  * Recent Node versions define a global `localStorage` without the Storage
@@ -33,7 +33,7 @@ for (const name of ['localStorage', 'sessionStorage'] as const) {
 }
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  jest.restoreAllMocks();
   localStorage.clear();
   sessionStorage.clear();
 });

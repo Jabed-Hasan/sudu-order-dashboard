@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { addDays, daysBetween, isRealIsoDate, todayIn } from './dates.js';
 import {
   canTransition,

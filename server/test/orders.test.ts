@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
 import { computePriority } from '../../shared/priority.js';
 import { OrderRepository } from '../src/app/modules/Order/order.repository.js';
 import { database } from '../src/database/index.js';

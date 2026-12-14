@@ -18,5 +18,5 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["api", "server", "shared", "vitest.config.ts", "vite.config.ts"]
+  "include": ["api", "server", "shared", "vite.config.ts"]
 }

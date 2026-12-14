@@ -1,20 +1,31 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { ApiRequestError, configureHttp, request } from '@/api/http';
 
+const realFetch = globalThis.fetch;
+
+/** Replaces fetch for one test; restored after each test. */
+function stubFetch<T extends typeof fetch>(mock: T): T {
+  globalThis.fetch = mock;
+  return mock;
+}
+
+/** The parts of a fetch Response the HTTP client reads. */
+function jsonResponse(status: number, body: unknown) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response;
+}
+
 function respond(status: number, body: unknown) {
-  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
+  return stubFetch(jest.fn<typeof fetch>().mockResolvedValue(jsonResponse(status, body)));
 }
 
 describe('http client', () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    globalThis.fetch = realFetch;
     configureHttp({ getToken: () => null, onUnauthorized: () => undefined });
   });
 
   it('sends the bearer token and unwraps data and meta from the envelope', async () => {
-    configureHttp({ getToken: () => 'token-123', onUnauthorized: vi.fn() });
+    configureHttp({ getToken: () => 'token-123', onUnauthorized: jest.fn() });
     const meta = { page: 2, limit: 10, total: 11, totalPages: 2 };
     const fetchMock = respond(200, { success: true, message: 'ok', meta, data: [{ id: 1 }] });
 
@@ -23,7 +34,7 @@ describe('http client', () => {
     expect(result).toEqual({ data: [{ id: 1 }], meta, message: 'ok' });
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('/api/v1/orders?page=2&limit=10'); // empty and undefined filters are left out
-    expect(init.headers.Authorization).toBe('Bearer token-123');
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-123');
   });
 
   it('turns an error envelope into an ApiRequestError with its code and field details', async () => {
@@ -36,7 +47,7 @@ describe('http client', () => {
   });
 
   it('signs the user out when the API rejects their token', async () => {
-    const onUnauthorized = vi.fn();
+    const onUnauthorized = jest.fn();
     configureHttp({ getToken: () => 'expired', onUnauthorized });
     respond(401, { success: false, message: 'Your session has expired. Sign in again.', errorCode: 'UNAUTHORIZED' });
 
@@ -45,7 +56,7 @@ describe('http client', () => {
   });
 
   it('reports a network failure in plain language', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    stubFetch(jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(request('/orders')).rejects.toMatchObject({ errorCode: 'NETWORK_ERROR', status: 0 });
   });
 });

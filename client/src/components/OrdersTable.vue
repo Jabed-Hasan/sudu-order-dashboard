@@ -112,7 +112,7 @@ const dueText = (order: Order) => (isOpenStatus(order.status) ? describeDue(orde
         <td class="prod" data-l="Product name">
           <span v-for="(part, i) in highlight(order.productName, searchTerm)" :key="i" :class="{ mk: part.match }">{{ part.text }}</span>
         </td>
-        <td class="num" data-l="Quantity">{{ formatNumber(order.quantity) }}</td>
+        <td class="num" data-l="Quantity">{{ formatNumber(order.quantity) }}<span class="unit"> units</span></td>
         <td data-l="Status"><StatusBadge :status="order.status" /></td>
         <td data-l="Due date">
           <span>{{ formatDate(order.dueDate) }}<span class="rel" :class="{ late: order.overdue }">{{ dueText(order) }}</span></span>

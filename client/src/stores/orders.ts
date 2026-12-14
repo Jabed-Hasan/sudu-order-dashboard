@@ -84,6 +84,10 @@ export const useOrdersStore = defineStore('orders', () => {
   });
 
   const layout = remembered<Layout>('layout', 'table', ['table', 'board']);
+  /** The board splits orders by status itself, so a status filter does not carry over to it. */
+  watch(layout, (next) => {
+    if (next === 'board') query.status = '';
+  });
   const density = remembered<Density>('density', 'comfortable', ['comfortable', 'compact']);
   const overview = remembered<'shown' | 'hidden'>('overview', 'shown', ['shown', 'hidden']);
 

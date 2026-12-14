@@ -21,9 +21,39 @@ On the sign-in page, click one of the demo accounts to sign in straight away:
 
 Hosted on Vercel (dashboard and API in one project, functions in Tokyo) with a Supabase PostgreSQL database. API health: [`/api/v1/health`](https://sudu-order-dashboard.vercel.app/api/v1/health).
 
+### Screenshots
+
+**Dashboard:** sidebar with saved views, overview figures, the 14-day due-date chart and orders by status.
+
 ![Dashboard in light mode: sidebar with saved views, overview figures, 14-day due-date chart, orders by status](docs/screenshots/dashboard-light.png)
 
-![Board view in dark mode: one column per status, each card with its priority and next actions](docs/screenshots/board-dark.png)
+**Table view:** every order with its status, due date, priority score and the actions its current status allows, sorted by priority.
+
+![Table view in light mode: order ID, product, quantity, status, due date, priority and row actions](docs/screenshots/table-light.png)
+
+**Board view:** one column per status with its order count and units. Each card shows its priority, quantity and due date, the status actions it allows, and Edit and Delete under the same rules as the table.
+
+![Board view in light mode: one column per status, each card with its priority, due date, status actions, and edit and delete buttons](docs/screenshots/board-light.png)
+
+**Board on a phone:** one status at a time, picked from tabs with their counts. Buttons are 44 px tall, and New order stays at the bottom of the screen.
+
+<img src="docs/screenshots/board-phone-light.png" width="360" alt="Board view on a phone: status tabs, the Pending column, a card with Start, Hold, Edit and Delete, and a New order button at the bottom">
+
+**Order details:** the status path, allowed actions, the priority breakdown and the activity history.
+
+![Order detail panel in light mode: status steps, actions, details, priority breakdown and activity history](docs/screenshots/detail-light.png)
+
+**New order form:** quick picks for quantity and due date; the priority preview fills in as you type.
+
+![New production order form in light mode with quantity and due-date quick picks and a priority preview](docs/screenshots/new-order-light.png)
+
+**Sign-in:** one-click demo accounts for each role, or email and password.
+
+![Sign-in page in light mode with one-click demo accounts for manager, planner and viewer](docs/screenshots/sign-in-light.png)
+
+**Dark theme:** the board view with the theme switched from the header.
+
+![Board view in dark mode: one column per status, each card with its priority, due date, status actions, and edit and delete buttons](docs/screenshots/board-dark.png)
 
 ---
 
@@ -55,7 +85,7 @@ Hosted on Vercel (dashboard and API in one project, functions in Tokyo) with a S
 |---|---|
 | Sign in | One click on a demo account (manager, planner or viewer) signs in; email and password also work. |
 | Overview | Overdue, due this week, open orders, units in production and on-time rate; a 14-day chart of open orders by due date and status; the share of every status. Every figure, bar and status row filters the list. |
-| Order list | Order ID, Product, Quantity, Status, Due date and Priority. Saved views (open, high priority, due this week, overdue, large runs), search, status filter, sorting, paging. Table or board layout; on a phone each order becomes a labelled card. |
+| Order list | Order ID, Product, Quantity, Status, Due date and Priority. Saved views (open, high priority, due this week, overdue, large runs), search, status filter, sorting, paging. Table or board layout; board cards carry Edit and Delete like table rows. On a phone, table rows become labelled cards and the board shows one status at a time, picked from tabs. |
 | Life cycle | Pending → In progress → Quality check → Completed, with On hold, Rework, Reject, Cancel, Reopen and Restore. Each row shows the next allowed steps; reject and cancel ask for a reason. |
 | New and edit order | Product name, quantity (number input) and due date (date picker). Errors show next to each field before anything is sent, and a live preview shows the priority the order will get. Editing sends only the fields that changed. |
 | Delete order | Managers can delete pending, rejected or cancelled orders after confirming. The order leaves every list; its history is kept. |
@@ -74,17 +104,18 @@ Roles: a **viewer** can read everything but sees no write controls; a **planner*
 | List with Order ID, Product Name, Quantity, Status, Due Date | `client/src/components/OrdersTable.vue` |
 | Create form: product name, numeric quantity, date picker | `client/src/components/OrderFormDrawer.vue` |
 | Button to update status | Row actions in `client/src/components/OrdersTable.vue`, all actions in `OrderDetailDrawer.vue`; allowed moves in `shared/orders.ts` |
-| Responsive and accessible | Labelled cards under 600px; labelled controls, `aria-sort`, `aria-pressed`, `aria-invalid`, live regions, skip link, focus trapped in drawers and dialogs and returned on close, reduced-motion support |
+| Responsive and accessible | Labelled cards under 600px; on a phone the board shows one status at a time from tabs, with 44 px buttons; labelled controls, `aria-sort`, `aria-pressed`, `aria-invalid`, live regions, skip link, focus trapped in drawers and dialogs and returned on close, reduced-motion support |
 | Pinia state management | `client/src/stores/` |
 | `GET /api/orders`, `POST /api/orders`, `PATCH /api/orders/:id` | `server/src/app/modules/Order/`; served at `/api/v1/orders` and, as written in the brief, at `/api/orders` |
 | Input validation (positive quantity, valid date) | `shared/orders.ts`: one Zod schema used by both the form and the API |
 | Database | PostgreSQL; schema in `server/src/database/migrations.ts`, seed data in `server/src/database/seed.ts` |
 | Error handling with proper status codes | `server/src/app/middlewares/globalErrorHandler.ts`; see [error codes](#errors) |
-| At least two backend unit tests | 75 server-side tests (`server/test/`, `shared/*.test.ts`) |
-| Optional frontend test | 25 client tests (`client/test/`) |
+| At least two backend unit tests (Jest or Mocha) | 78 server-side Jest tests: 50 API tests in `server/test/` (Jest + Supertest) and 28 shared-rule tests in `shared/*.test.ts` |
+| Optional frontend test (Vue Test Utils) | 28 client tests in `client/test/` (Jest + Vue Test Utils), including the order table and the board |
 | Testing strategy | [Testing strategy](#testing-strategy) |
 | Scalability and microservices plan | [Scalability](#scalability-and-the-path-to-microservices) |
 | README sections, stakeholder paragraph | This file |
+| Source code for frontend and backend in one repository | `client/`, `server/`, `shared/`, `api/`; why one repository: [Technical choices](#technical-choices) |
 | AI Usage Log | [AI Usage Log](#ai-usage-log) |
 | Optional: JWT authentication | `server/src/app/modules/Auth/`, `server/src/app/middlewares/auth.ts` |
 | Optional: AI-style priority score | `shared/priority.ts` (mirrored in SQL for sorting) |
@@ -118,7 +149,9 @@ To use your own PostgreSQL instead, set `DATABASE_URL` in `.env` (copy `.env.exa
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (watch mode) + dashboard with hot reload |
-| `npm test` | All 103 tests (API, shared rules, components, store) |
+| `npm test` | All 106 Jest tests (API, shared rules, components, store) |
+| `npm run test:server` / `test:client` | One Jest project: the API and shared rules, or the dashboard |
+| `npm run test:watch` | Jest in watch mode |
 | `npm run typecheck` | TypeScript checks for server and client |
 | `npm run build` | Typecheck the client and build it into `dist/` |
 | `npm run db:migrate` | Create or update the schema in the target database |
@@ -596,23 +629,25 @@ A trained model could replace the formula later behind the same `priority` field
 | **Zod schemas in `shared/`** | One definition gives the form and the API the same rules and the same messages, and TypeScript types come from it. | Separate validation on each side drifts apart. |
 | **Module pattern** | Each feature keeps its routes, controller, service, validation and repository together, so features grow and split independently. | Layer-first folders scatter one feature across the tree. |
 | **Express 5** | Forwards errors from `async` handlers to the error middleware, so no `catchAsync` wrapper is needed. | Express 4 + wrapper; Fastify (faster, but the brief recommends Express). |
-| **Vitest** (instead of Jest) | Native ESM and TypeScript with no transform setup, and one config for both Node and Vue tests. Its API is Jest-compatible (`describe`, `it`, `expect`, `vi`). | Jest's ESM support is still experimental; Mocha needs extra assertion and mocking libraries. |
+| **Jest** | The test framework the brief names, and the most widely known in the JavaScript ecosystem. One config with two projects: `server` (Node) for the API and the shared rules, and `client` (jsdom) for components, stores and the HTTP client. ts-jest compiles the TypeScript, and a short transformer (`client/test/vue-transform.cjs`) compiles `.vue` files with Vue's own SFC compiler, the same one Vite uses. | Mocha (needs separate assertion and mocking libraries); Vitest (Jest-compatible and quicker to set up next to Vite, but Jest is the brief's named choice). |
+| **Vue Test Utils** | The official library for mounting Vue components in tests; the brief names it for the frontend test. | Testing Library for Vue (a thin layer over Vue Test Utils). |
 | **Supertest** | Tests the real Express app through HTTP without opening a port. | Calling controllers directly skips middleware, which is where auth and validation live. |
 | **Pinia** | The official Vue 3 store; typed, small and simpler than Vuex. | Vuex 4 (maintenance mode). |
-| **No UI framework** | One page with a specific approved design; hand-written CSS with tokens keeps the bundle small (76 kB gzipped JS) and exactly on-design. The same tokens drive the light and dark themes. A small focus-trap helper gives drawers and dialogs Escape handling and focus return. | shadcn-vue or Vuetify: useful for many screens, but they would fight the custom design. |
+| **No UI framework** | One page with a specific approved design; hand-written CSS with tokens keeps the bundle small (78 kB gzipped JS) and exactly on-design. The same tokens drive the light and dark themes. A small focus-trap helper gives drawers and dialogs Escape handling and focus return. | shadcn-vue or Vuetify: useful for many screens, but they would fight the custom design. |
 | **No router** | Two screens (sign-in and dashboard), chosen by session state. | `vue-router` adds weight without a second page to route to. |
 | **bcryptjs** | Pure JavaScript, so it runs on serverless with no native build step. | `bcrypt` (native addon) or argon2. |
+| **One repository for frontend and backend** | This task is one feature built by one person, so a single repository is the simpler fit. Reviewers clone once and run one `npm install` and one `npm run dev`. The dashboard and the API import the same validation rules, statuses and priority formula from `shared/`, and a change to the API and the matching dashboard change land in the same commit and the same CI run. | Separate frontend and backend repositories work just as well and suit a larger team that releases each half on its own schedule. The split is straightforward here: `client/` and `server/` meet only through the HTTP API and `shared/`, which would become a small versioned package. |
 | **One Vercel project** | Frontend and API deploy together from one repository, share one origin (no CORS) and one set of types. | Separate frontend and backend hosts (Vercel + Render). |
 
 ## Testing strategy
 
-**103 tests**, run on every push by GitHub Actions (`.github/workflows/ci.yml`).
+**106 tests**, written with **Jest**: **Supertest** drives the API over HTTP and **Vue Test Utils** mounts the components. They run on every push by GitHub Actions (`.github/workflows/ci.yml`).
 
 | Level | What | Files | Count |
 |---|---|---|---|
 | Unit: shared rules | Validation messages and limits, the seven-status life cycle and which moves need a reason, the update schema, list filters and defaults, date helpers, priority formula examples and edge cases | `shared/*.test.ts` | 28 |
 | Integration: API | The real Express app through HTTP (Supertest) against real PostgreSQL SQL: sign-in, every rejected-token case, roles, validation, pagination, filters, literal `%` in search, priority sort in SQL vs TypeScript, view filters, the life cycle through quality check, required reasons, `INVALID_TRANSITION`, `VERSION_CONFLICT`, two simultaneous writers (exactly one wins), edits with change history, `ORDER_LOCKED`, soft delete and who may delete, summary figures, the change marker for live updates, configuration checks, 404s, security headers | `server/test/*.test.ts` | 50 |
-| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors; the store message when a status change takes an order out of the current view; live updates reload only when something changed | `client/test/*.test.ts` | 25 |
+| Component: UI | Table columns, row actions per status, edit and delete buttons per role, read-only users, `aria-sort`, empty states; form validation, numeric and date inputs, live priority preview, edit sends only changed fields; reason and delete confirmation; HTTP client envelope, 401 sign-out and network errors; the store message when a status change takes an order out of the current view; live updates reload only when something changed; board columns, card Edit and Delete rules, and the phone's one-column tabs | `client/test/*.test.ts` | 28 |
 
 Principles:
 - **Test behaviour through the public surface.** API tests send HTTP requests and read responses, so middleware, validation, SQL and error mapping are all exercised together.
@@ -620,7 +655,7 @@ Principles:
 - **Deterministic time.** "Today" is pinned in tests, so due-date rules never depend on when the suite runs.
 - **Concurrency is tested at the point where it is enforced.** The compare-and-set test fires two identical updates at once and asserts that exactly one succeeds and one history row is written.
 
-Run them with `npm test`, or `npx vitest run --project server` / `--project client`.
+Run them with `npm test`, or one project at a time with `npm run test:server` / `npm run test:client`. The scripts start Jest with Node's `--experimental-vm-modules` flag, because the in-memory PGlite database loads Node's built-in modules with dynamic `import()`; the test files themselves are compiled to CommonJS and use no experimental Jest features.
 
 Not yet automated: end-to-end browser tests (the flows were checked by scripted clicks in headless Chrome during development; Playwright would make that repeatable) and load tests (k6 against the list endpoint with 100k+ orders).
 
@@ -629,6 +664,7 @@ Not yet automated: end-to-end browser tests (the flows were checked by scripted 
 ### What is already in place
 
 - **The database does the heavy work.** Filtering, search, sorting (including the priority score) and pagination run in SQL. The browser only ever receives one page.
+- **The board is bounded too.** It loads at most 100 orders, highest priority first, and its footer says how many of the total it shows, so a large backlog never floods the browser.
 - **Indexes match the queries:** `(status, due_date)`, `(created_at DESC, id DESC)` and `order_events(order_id, at)`.
 - **The API holds no state.** Sessions live in the JWT, so any instance can serve any request. On Vercel, instances scale out automatically.
 - **Connections are bounded.** Each instance's pool is capped (3 on serverless), and the docs recommend a pooler (Neon/Supabase pooled endpoint or RDS Proxy).
@@ -638,17 +674,18 @@ Not yet automated: end-to-end browser tests (the flows were checked by scripted 
 ### Next steps as volume grows (thousands → millions of orders)
 
 1. **Keyset pagination** (`WHERE (due_date, id) > (…)`) instead of `OFFSET` for deep pages, and an estimated or cached total count.
-2. **Priority at scale.** The score depends on today's date, so it cannot be indexed directly. Options: store a `priority_score` column refreshed by a nightly job and on every write, or keep sorting open orders only (closed orders sink, and open orders stay a small share of the table).
-3. **Full-text search** with a `pg_trgm` index on `product_name` and `order_no` once `ILIKE` scans become slow.
-4. **Caching.** The summary endpoint is read far more than orders change: cache it in Redis for a few seconds and clear it on writes. Add `ETag` headers for conditional GETs.
-5. **Read replicas** for list and summary queries; writes stay on the primary.
-6. **Partition `order_events` by month** and archive old completed orders.
-7. **Shared rate-limit store** (Redis) once more than one long-lived instance runs, since the in-memory limiter is per instance.
-8. **Observability:** structured JSON logs with a request id, metrics (latency, error rate, 409 rate), tracing with OpenTelemetry.
+2. **Board paging per column.** Load each status column separately, with "load more" at the bottom, once a single column can hold more than 100 orders.
+3. **Priority at scale.** The score depends on today's date, so it cannot be indexed directly. Options: store a `priority_score` column refreshed by a nightly job and on every write, or keep sorting open orders only (closed orders sink, and open orders stay a small share of the table).
+4. **Full-text search** with a `pg_trgm` index on `product_name` and `order_no` once `ILIKE` scans become slow.
+5. **Caching.** The summary endpoint is read far more than orders change: cache it in Redis for a few seconds and clear it on writes. Add `ETag` headers for conditional GETs.
+6. **Read replicas** for list and summary queries; writes stay on the primary.
+7. **Partition `order_events` by month** and archive old completed orders.
+8. **Shared rate-limit store** (Redis) once more than one long-lived instance runs, since the in-memory limiter is per instance.
+9. **Observability:** structured JSON logs with a request id, metrics (latency, error rate, 409 rate), tracing with OpenTelemetry.
 
 ### Splitting into services
 
-This is a plan, not something built in this project. Today the project is one API with one database. Its modules (`Auth`, `User`, `Order`) already match the services below, so each one can move out on its own, without a rewrite.
+This is a plan, not something built in this project. Today the project is one API with one database. Its modules (`Auth`, `User`, `Order`) already match the services below, so each one can move out on its own, without a rewrite. A service can stay in this repository or move to its own; separate services do not require separate repositories.
 
 ```mermaid
 flowchart TB
@@ -682,12 +719,23 @@ flowchart TB
 - **Delete is a soft delete, for managers only,** and only for orders that never went into production or were stopped (pending, rejected, cancelled). The order disappears from every list and count; its history stays for audit. Work that started should be cancelled, not deleted.
 - **Only open orders can be edited.** Closed orders are locked until reopened, so a finished record cannot change silently.
 - **Roles:** manager, planner and viewer. Planner and manager can create, edit and change status; only the manager can delete.
+- **One repository** holds the frontend and the backend because the task is small; separate repositories are an equally valid layout, and [Technical choices](#technical-choices) explains how this one would split.
 - **Demo accounts** are seeded for review. In a real deployment, users would come from the company's identity provider.
 - **The priority score is a heuristic**, not a trained model. It is labelled as a score with its reasons, never as a prediction.
 
 ## For non-technical stakeholders
 
-Today a production manager often keeps orders in spreadsheets, emails and whiteboards, and spends the first part of each day working out what is late, what is next and who changed what. This dashboard does that routine work automatically. It keeps every order in one place everyone sees the same way. It checks each new order as it is entered, so mistakes like a negative quantity or a date in the past are caught on the spot. It ranks orders by a priority score that combines how soon each one is due with how large it is, and shows the reason for every score. It flags late work the moment it becomes late, and it records every status change with who made it and when. The manager no longer spends the morning compiling the picture; they start the day with it and spend their time on the decisions only a person can make. This is the step SuDu AI's goal of automating 80% of routine operations depends on: routine checks, ranking and record-keeping are handled by the system, and the same order data can later drive machine scheduling, material ordering and late-order alerts without anyone retyping it.
+Most factories track orders in spreadsheets, emails and whiteboards. Every morning, someone has to work out which orders are late, which one to make next, and who changed what. This dashboard does that work for them.
+
+- **One list for everyone.** All orders are in one place, and everyone sees the same thing.
+- **Mistakes are stopped at the door.** A new order with a quantity of zero or less, or a due date in the past, is rejected straight away.
+- **The most urgent order is at the top.** Each order gets a score from how soon it is due and how big it is, and the screen shows why.
+- **Late orders stand out.** An order is marked late as soon as its due date passes.
+- **Every change is recorded.** Each status change shows who made it and when.
+
+The manager starts the day with the full picture instead of building it by hand, and can spend that time on decisions only a person can make.
+
+This is the first step toward SuDu AI's goal of automating 80% of routine work. The checking, sorting and record-keeping are already done by the system. Later, the same order data can plan machine time, order materials and send late-order alerts, with no one typing it in again.
 
 ---
 
@@ -695,25 +743,25 @@ Today a production manager often keeps orders in spreadsheets, emails and whiteb
 
 **Tool:** Claude Code (Anthropic), an AI coding assistant working in my editor and terminal on this repository.
 
-**How I used it:** I defined each feature, its constraints and the quality bar, and reviewed every result. The assistant wrote code and documents and ran the typecheck, the tests, the build and browser checks; I accepted, corrected or rejected each change. The table lists the prompt behind each feature.
+**How I used it:** I defined each feature, its constraints and the quality bar, and reviewed every result. The assistant wrote code and documents and ran the typecheck, the tests, the build and browser checks; I accepted, corrected or rejected each change. For each feature, the table gives the prompt, the relevant output the assistant produced, and how I used or changed it. The full responses were code and document changes in this repository, so the final version of every output is in the source and its git history.
 
-| Feature | Prompt | Review and outcome |
-|---|---|---|
-| Scope and plan | "Read the pre-task brief and produce a plan that covers every required and optional item. Build a clickable prototype of the dashboard first so we can agree on the screens and the user flows before writing production code." | Agreed scope and flows on the prototype; its rules became the specification. |
-| Visual design | "Design the dashboard for a manufacturing ERP: a clean, professional interface with no gradients, glows or decorative effects. Use colour only to carry meaning, such as order status and lateness, and reserve the accent colour for primary actions." | Chose the final direction after several iterations; implemented with design tokens in `client/src/styles/main.css`. |
-| Stack and hosting | "Use Vue 3 with Pinia for the frontend, Node.js with Express for the API and PostgreSQL for the database. Structure it as one repository that deploys to Vercel as a single project, with the database on a hosted provider such as Neon, Supabase or Amazon RDS." | Replaced the initial SQLite proposal with PostgreSQL, since a file database does not persist on serverless hosting. |
-| Engineering standards | "Write production-quality code: clean, typed and consistent, with validation on every input, no leaked internal errors, secure authentication and role-based authorisation." | Applied as acceptance criteria to every later feature. |
-| Backend structure | "Restructure the backend into a feature-module layout. Under `src/app/modules/`, give each feature (Auth, User, Order, Health) its own folder with `<feature>.routes.ts`, `.controller.ts`, `.service.ts`, `.validation.ts`, `.constant.ts`, `.interface.ts` and `.repository.ts`, creating only the files the feature needs. Routes only wire middleware to controllers. Controllers read the request and send the `{ success, message, meta, data }` envelope. Services hold the business rules. Repositories hold all SQL. Cross-cutting code lives beside the modules: `middlewares/` (auth, request validation, not found, global error handler), `errors/` (ApiError), and `routes/index.ts`, which mounts every module under `/api/v1`." | Rebuilt in that structure; SQL kept in repositories, business rules in services. |
-| Database schema | "Design a normalised PostgreSQL schema for users, orders and an order history table. Use DATE for calendar dates and TIMESTAMPTZ for moments, enforce rules with CHECK constraints, add the indexes the list and summary queries need, and manage changes with versioned migrations." | Confirmed real DATE columns and named PostgreSQL error codes instead of raw numeric codes. |
-| REST API | "Implement GET and POST /api/orders and PATCH /api/orders/:id with pagination, search, filtering and sorting, request validation and consistent error responses with correct HTTP status codes." | Reviewed the endpoints and error codes; covered by API tests. |
-| Authentication | "Add JWT authentication with viewer, planner and manager roles. Hash passwords with bcrypt, rate-limit sign-in, check issuer, audience and expiry, and enforce every role on the server." | Checked the token edge cases (expired, wrong audience, unsigned) in tests. |
-| Priority score | "Add an explainable priority score from 0 to 100 that combines how soon an order is due with its size. Show the reasons behind each score, and keep the sort order in SQL identical to the TypeScript formula." | Kept rule-based and transparent; a test asserts SQL and TypeScript agree. |
-| Order life cycle | "Extend the status model to reflect real production: pending, in progress, on hold, quality check, completed, rejected and cancelled. Define the allowed transitions once and share them between API and UI, and require a reason to reject or cancel." | Defined in `shared/orders.ts`; migration 002 widens the database constraint. |
-| Edit and delete | "Allow orders to be edited and deleted. Use optimistic locking for edits, lock closed orders, record every change in the history, and restrict deletion to managers as a soft delete that keeps the audit trail." | Added PATCH edits, `ORDER_LOCKED`, manager-only soft delete, and Edit/Delete on each table row. |
-| Dashboard UI | "Match the approved design: an overview with KPIs, a 14-day due chart and a status breakdown, a sortable and filterable order table with a board view, and drawers for creating, editing and viewing orders." | Verified in a browser at desktop and phone widths. |
-| Overlay visibility | "Drawers and dialogs do not stand out from the page. Give them a raised surface, a visible edge and a stronger backdrop." | Fixed with dedicated surface and backdrop tokens. |
-| Themes | "Add a light theme modelled on the SuDu operations screens and make it the default. Keep dark mode as an option, softened for readability, with the user's choice remembered." | Both themes share one set of tokens; checked for contrast. |
-| Chart readability | "Improve the 14-day chart: use the full card height, place each count directly above its bar, add guide lines and separate the overdue column." | Re-checked in both themes. |
-| Sign-in experience | "Make the demo accounts the most visible part of the sign-in page: large buttons that sign in with one click and state what each role can do." | One-click sign-in for manager, planner and viewer. |
-| Testing and CI | "Write backend integration tests against a real PostgreSQL database, component tests for the main UI, and a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | 103 tests; CI on every push. |
-| Documentation | "Write the README: setup, configuration, deployment, architecture, data model, API reference, testing strategy, scalability and the path to microservices, assumptions, a summary for non-technical stakeholders, and this log." | This file. |
+| Feature | Prompt | Relevant AI output | How I used or changed it |
+|---|---|---|---|
+| Scope and plan | "Read the pre-task brief and produce a plan that covers every required and optional item. Build a clickable prototype of the dashboard first so we can agree on the screens and the user flows before writing production code." | A plan that mapped every required and optional brief item to a deliverable, and a clickable single-file HTML prototype of the dashboard: order table, create form, status actions, board and overview. | Agreed scope and flows on the prototype; its rules became the specification. |
+| Visual design | "Design the dashboard for a manufacturing ERP: a clean, professional interface with no gradients, glows or decorative effects. Use colour only to carry meaning, such as order status and lateness, and reserve the accent colour for primary actions." | Several design directions as prototype variants (light, dark, flat and glossy) and a set of colour, type and spacing tokens. | Chose the final direction after several iterations; implemented with design tokens in `client/src/styles/main.css`. |
+| Stack and hosting | "Use Vue 3 with Pinia for the frontend, Node.js with Express for the API and PostgreSQL for the database. Structure it as one repository that deploys to Vercel as a single project, with the database on a hosted provider such as Neon, Supabase or Amazon RDS." | A first proposal with SQLite, then the single-repository layout (`client/`, `server/`, `shared/`, `api/`) deployed as one Vercel project with PostgreSQL. | Replaced the initial SQLite proposal with PostgreSQL, since a file database does not persist on serverless hosting. |
+| Engineering standards | "Write production-quality code: clean, typed and consistent, with validation on every input, no leaked internal errors, secure authentication and role-based authorisation." | Strict TypeScript settings, a request-validation middleware on every route, a global error handler that never returns internal errors, and security headers. | Applied as acceptance criteria to every later feature. |
+| Backend structure | "Restructure the backend into a feature-module layout. Under `src/app/modules/`, give each feature (Auth, User, Order, Health) its own folder with `<feature>.routes.ts`, `.controller.ts`, `.service.ts`, `.validation.ts`, `.constant.ts`, `.interface.ts` and `.repository.ts`, creating only the files the feature needs. Routes only wire middleware to controllers. Controllers read the request and send the `{ success, message, meta, data }` envelope. Services hold the business rules. Repositories hold all SQL. Cross-cutting code lives beside the modules: `middlewares/` (auth, request validation, not found, global error handler), `errors/` (ApiError), and `routes/index.ts`, which mounts every module under `/api/v1`." | The module folders and shared middleware described in the prompt, with routes, controllers, services and repositories split per feature. | Rebuilt in that structure; SQL kept in repositories, business rules in services. |
+| Database schema | "Design a normalised PostgreSQL schema for users, orders and an order history table. Use DATE for calendar dates and TIMESTAMPTZ for moments, enforce rules with CHECK constraints, add the indexes the list and summary queries need, and manage changes with versioned migrations." | Versioned migrations for `users`, `orders` and `order_events` with CHECK constraints and indexes (`server/src/database/migrations.ts`), and seed data. | Confirmed real DATE columns and named PostgreSQL error codes instead of raw numeric codes. |
+| REST API | "Implement GET and POST /api/orders and PATCH /api/orders/:id with pagination, search, filtering and sorting, request validation and consistent error responses with correct HTTP status codes." | The order routes, controller, service and repository: a list query with paging, search, status and view filters and sorting, and error codes mapped to HTTP statuses. | Reviewed the endpoints and error codes; covered by API tests. |
+| Authentication | "Add JWT authentication with viewer, planner and manager roles. Hash passwords with bcrypt, rate-limit sign-in, check issuer, audience and expiry, and enforce every role on the server." | The Auth module (sign-in and `/me`), JWT signing and verification, bcrypt hashing, a sign-in rate limit and the `auth(roles)` middleware. | Checked the token edge cases (expired, wrong audience, unsigned) in tests. |
+| Priority score | "Add an explainable priority score from 0 to 100 that combines how soon an order is due with its size. Show the reasons behind each score, and keep the sort order in SQL identical to the TypeScript formula." | `shared/priority.ts` (urgency and volume points, each with a reason) and the matching SQL expression used for sorting. | Kept rule-based and transparent; a test asserts SQL and TypeScript agree. |
+| Order life cycle | "Extend the status model to reflect real production: pending, in progress, on hold, quality check, completed, rejected and cancelled. Define the allowed transitions once and share them between API and UI, and require a reason to reject or cancel." | The status list, the transition map and the reason rules in `shared/orders.ts`, migration 002, and status buttons for each status. | Defined in `shared/orders.ts`; migration 002 widens the database constraint. |
+| Edit and delete | "Allow orders to be edited and deleted. Use optimistic locking for edits, lock closed orders, record every change in the history, and restrict deletion to managers as a soft delete that keeps the audit trail." | An edit endpoint with a version check, the `ORDER_LOCKED` rule, a manager-only soft delete, a history row for each change, and Edit and Delete buttons. | Added PATCH edits, `ORDER_LOCKED`, manager-only soft delete, and Edit and Delete on each table row and board card. |
+| Dashboard UI | "Match the approved design: an overview with KPIs, a 14-day due chart and a status breakdown, a sortable and filterable order table with a board view, and drawers for creating, editing and viewing orders." | Vue components for the overview, chart, status breakdown, table, board, form and detail drawers, confirm dialog and search box, and the Pinia stores. | Verified in a browser at desktop and phone widths. |
+| Overlay visibility | "Drawers and dialogs do not stand out from the page. Give them a raised surface, a visible edge and a stronger backdrop." | New surface, edge and backdrop tokens for drawers and dialogs. | Fixed with dedicated surface and backdrop tokens. |
+| Themes | "Add a light theme modelled on the SuDu operations screens and make it the default. Keep dark mode as an option, softened for readability, with the user's choice remembered." | A light token set, a softened dark set, a theme switch and the saved preference. | Both themes share one set of tokens; checked for contrast. |
+| Chart readability | "Improve the 14-day chart: use the full card height, place each count directly above its bar, add guide lines and separate the overdue column." | A revised chart: full-height bars, a count above each bar, guide lines and a separate overdue column. | Re-checked in both themes. |
+| Sign-in experience | "Make the demo accounts the most visible part of the sign-in page: large buttons that sign in with one click and state what each role can do." | A rebuilt sign-in page with one-click demo account buttons and a line on what each role can do. | One-click sign-in for manager, planner and viewer. |
+| Testing and CI | "Write the tests with Jest: backend integration tests with Supertest against a real PostgreSQL database, unit tests for the shared rules, and component tests with Vue Test Utils for the main UI. Add a GitHub Actions workflow that runs the typecheck, tests and build, including the API suite on PostgreSQL 17." | A Jest config with server and client projects, test files for the shared rules, the API and the UI, and the GitHub Actions workflow `.github/workflows/ci.yml`. | 106 tests; CI on every push. |
+| Documentation | "Write the README: setup, configuration, deployment, architecture, data model, API reference, testing strategy, scalability and the path to microservices, assumptions, a summary for non-technical stakeholders, and this log." | Drafts of each README section. | Edited each section for accuracy; the result is this file. |

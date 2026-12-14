@@ -81,9 +81,6 @@ function openView(id: SavedView) {
 
     <span class="sp"></span>
 
-    <a v-if="auth.isSignedIn" href="#" aria-label="Keyboard shortcuts" @click.prevent="ui.shortcuts = true">
-      <AppIcon name="key" :size="20" /><span class="lbl">Shortcuts</span><kbd class="lbl">?</kbd><span class="tip" aria-hidden="true">Shortcuts</span>
-    </a>
     <button
       type="button"
       class="navi"

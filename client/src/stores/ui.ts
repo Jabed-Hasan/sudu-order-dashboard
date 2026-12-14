@@ -15,19 +15,17 @@ export const useUiStore = defineStore('ui', () => {
   const detailId = ref<number | null>(null);
   const confirmation = ref<Confirmation | null>(null);
   const palette = ref(false);
-  const shortcuts = ref(false);
   /** Side navigation width, remembered between visits. Expanded unless the user collapsed it. */
   const sidebar = ref<SidebarState>(readPreference('sidebar') === 'collapsed' ? 'collapsed' : 'expanded');
   watch(sidebar, (next) => writePreference('sidebar', next));
 
-  const anyOpen = () => form.value !== null || detailId.value !== null || confirmation.value !== null || palette.value || shortcuts.value;
+  const anyOpen = () => form.value !== null || detailId.value !== null || confirmation.value !== null || palette.value;
 
   function closeAll() {
     form.value = null;
     detailId.value = null;
     confirmation.value = null;
     palette.value = false;
-    shortcuts.value = false;
   }
 
   return {
@@ -35,7 +33,6 @@ export const useUiStore = defineStore('ui', () => {
     detailId,
     confirmation,
     palette,
-    shortcuts,
     sidebar,
     toggleSidebar: () => (sidebar.value = sidebar.value === 'expanded' ? 'collapsed' : 'expanded'),
     anyOpen,

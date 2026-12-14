@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { waitFor } from './helpers';
 import OrderFormDrawer from '@/components/OrderFormDrawer.vue';
 import { useOrdersStore } from '@/stores/orders';
 import { useUiStore } from '@/stores/ui';
@@ -18,12 +19,14 @@ function setup(props: { order?: ReturnType<typeof makeOrder> } = {}) {
   return { store, ui, wrapper };
 }
 
-beforeEach(() => setActivePinia(createPinia()));
+beforeEach(() => {
+  setActivePinia(createPinia());
+});
 
 describe('OrderFormDrawer, creating', () => {
   it('shows the shared validation messages and sends nothing while fields are invalid', async () => {
     const { store, wrapper } = setup();
-    const create = vi.spyOn(store, 'createOrder');
+    const create = jest.spyOn(store, 'createOrder');
     await wrapper.find('#f-product').setValue('A');
     await wrapper.find('#f-qty').setValue('0');
     await wrapper.find('#f-due').setValue('2099-03-01');
@@ -38,12 +41,12 @@ describe('OrderFormDrawer, creating', () => {
 
   it('creates an order with a numeric quantity and closes', async () => {
     const { store, ui, wrapper } = setup();
-    const create = vi.spyOn(store, 'createOrder').mockResolvedValue(makeOrder());
+    const create = jest.spyOn(store, 'createOrder').mockResolvedValue(makeOrder());
     await wrapper.find('#f-product').setValue('  Gearbox housing GH-3 ');
     await wrapper.findAll('.qchips button').find((button) => button.text() === '1,000')!.trigger('click');
     await wrapper.findAll('.qchips button').find((button) => button.text() === 'In 1 week')!.trigger('click');
     await wrapper.find('form').trigger('submit');
-    await vi.waitFor(() => expect(ui.form).toBeNull());
+    await waitFor(() => expect(ui.form).toBeNull());
 
     expect(create).toHaveBeenCalledWith({ productName: 'Gearbox housing GH-3', quantity: 1000, dueDate: '2099-03-17' });
     wrapper.unmount();
@@ -62,7 +65,7 @@ describe('OrderFormDrawer, editing', () => {
   it('fills in the order and sends only the fields that changed', async () => {
     const order = makeOrder({ version: 4 });
     const { store, wrapper } = setup({ order });
-    const edit = vi.spyOn(store, 'editOrder').mockResolvedValue({ ...order, quantity: 3000 });
+    const edit = jest.spyOn(store, 'editOrder').mockResolvedValue({ ...order, quantity: 3000 });
 
     expect((wrapper.find('#f-product').element as HTMLInputElement).value).toBe('Hydraulic valve HV-12');
     expect(wrapper.find('button[type=submit]').attributes('disabled')).toBeDefined(); // nothing changed yet
@@ -76,7 +79,7 @@ describe('OrderFormDrawer, editing', () => {
   it('lets an overdue order keep its past due date but not move to another past date', async () => {
     const order = makeOrder({ dueDate: '2099-03-01', overdue: true });
     const { store, wrapper } = setup({ order });
-    const edit = vi.spyOn(store, 'editOrder').mockResolvedValue(order);
+    const edit = jest.spyOn(store, 'editOrder').mockResolvedValue(order);
 
     await wrapper.find('#f-due').setValue('2099-03-02');
     await wrapper.find('form').trigger('submit');

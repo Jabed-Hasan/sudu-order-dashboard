@@ -7,7 +7,6 @@ import CommandPalette from '@/components/CommandPalette.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import OrderDetailDrawer from '@/components/OrderDetailDrawer.vue';
 import OrderFormDrawer from '@/components/OrderFormDrawer.vue';
-import ShortcutsDialog from '@/components/ShortcutsDialog.vue';
 import ToastStack from '@/components/ToastStack.vue';
 import { initials } from '@/lib/format';
 import { isTyping, MOD_KEY } from '@/lib/keys';
@@ -59,10 +58,7 @@ function onKeydown(event: KeyboardEvent) {
     return;
   }
   if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target) || ui.anyOpen() || !auth.isSignedIn) return;
-  if (event.key === '?') {
-    event.preventDefault();
-    ui.shortcuts = true;
-  } else if (event.key === '/') {
+  if (event.key === '/') {
     event.preventDefault();
     document.getElementById('q')?.focus();
   } else if (event.key.toLowerCase() === 'n' && auth.canWrite) {
@@ -90,8 +86,8 @@ onBeforeUnmount(() => {
 
 <template>
   <a class="skip" href="#main" @click.prevent="focusMain">Skip to main content</a>
-  <div class="frame">
-    <AppSidebar @home="focusMain" />
+  <div class="frame" :class="{ out: !auth.isSignedIn }">
+    <AppSidebar v-if="auth.isSignedIn" @home="focusMain" />
 
     <div class="shell">
       <header class="top">
@@ -100,7 +96,7 @@ onBeforeUnmount(() => {
             <BrandMark :size="30" />
             <span><b>Production orders</b><small>Plant dashboard</small></span>
           </div>
-          <nav class="tabs" aria-label="Pages">
+          <nav v-if="auth.isSignedIn" class="tabs" aria-label="Pages">
             <a href="#main" aria-current="page" @click.prevent="focusMain">Dashboard</a>
           </nav>
           <button
@@ -138,7 +134,6 @@ onBeforeUnmount(() => {
     <OrderDetailDrawer v-if="ui.detailId !== null && !ui.form" :order-id="ui.detailId" />
     <ConfirmDialog v-if="ui.confirmation" :confirmation="ui.confirmation" />
     <CommandPalette v-if="ui.palette" />
-    <ShortcutsDialog v-if="ui.shortcuts" />
   </template>
   <ToastStack />
 </template>

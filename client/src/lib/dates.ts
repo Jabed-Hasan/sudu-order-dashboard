@@ -6,6 +6,7 @@ export const localToday = (): string => todayIn(Intl.DateTimeFormat().resolvedOp
 const utc = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`);
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const shortFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayMonthFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
 const stampFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -13,6 +14,8 @@ const stampFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 's
 export const formatDate = (isoDate: string): string => dateFormat.format(utc(isoDate));
 /** "Tue 24 Mar". */
 export const formatShort = (isoDate: string): string => shortFormat.format(utc(isoDate));
+/** "24 Mar". */
+export const formatDayMonth = (isoDate: string): string => dayMonthFormat.format(utc(isoDate));
 /** "Tue". */
 export const formatWeekday = (isoDate: string): string => weekdayFormat.format(utc(isoDate));
 /** "24". */

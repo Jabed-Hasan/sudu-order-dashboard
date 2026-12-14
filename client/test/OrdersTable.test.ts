@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import OrdersTable from '@/components/OrdersTable.vue';
 import { makeOrder } from './fixtures';
 
@@ -27,7 +27,7 @@ describe('OrdersTable', () => {
     expect(wrapper.findAll('th').map((th) => th.text())).toEqual(['', 'Order ID', 'Product name', 'Quantity', 'Status', 'Due date', 'Priority', 'Actions']);
 
     const cells = wrapper.findAll('tbody td').map((td) => td.text());
-    expect(cells.slice(1, 6)).toEqual(['PO-2026-0001', 'Hydraulic valve HV-12', '2,500', 'Pending', '24 Mar 2099in 14 days']);
+    expect(cells.slice(1, 6)).toEqual(['PO-2026-0001', 'Hydraulic valve HV-12', '2,500 units', 'Pending', '24 Mar 2099in 14 days']);
   });
 
   it('offers the next steps the life cycle allows, leaving reject and cancel to the detail drawer', () => {

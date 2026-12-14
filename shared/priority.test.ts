@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from '@jest/globals';
 import { computePriority } from './priority.js';
 
 const TODAY = '2026-03-10';

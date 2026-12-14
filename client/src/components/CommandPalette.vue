@@ -6,10 +6,13 @@ import AppIcon, { type IconName } from '@/components/AppIcon.vue';
 import { formatShort } from '@/lib/dates';
 import { useOverlay } from '@/lib/overlay';
 import { useAuthStore } from '@/stores/auth';
-import { useOrdersStore, type SavedView } from '@/stores/orders';
+import { useOrdersStore } from '@/stores/orders';
 import { useUiStore } from '@/stores/ui';
 
-/** Ctrl/⌘ K: find an order by number or product, or run any dashboard command. */
+/**
+ * Ctrl/⌘ K: find an order by number or product. The only commands offered are the two page actions;
+ * saved views and sign-out already sit in the sidebar and header.
+ */
 const auth = useAuthStore();
 const store = useOrdersStore();
 const ui = useUiStore();
@@ -32,11 +35,6 @@ const close = () => (ui.palette = false);
 const input = ref<HTMLInputElement | null>(null);
 const { onKeydown: trapKeys } = useOverlay(close, () => input.value);
 
-/** Switches to a saved view (never toggles it off, unlike clicking the view tab twice). */
-const showView = (view: SavedView) => {
-  if (store.query.view !== view) store.setView(view);
-};
-
 const commands = computed<Item[]>(() => [
   ...(auth.canWrite ? [{ id: 'new', group: 'Actions', icon: 'plus' as const, label: 'New production order', key: 'N', run: () => ui.openCreate() }] : []),
   {
@@ -47,12 +45,6 @@ const commands = computed<Item[]>(() => [
     key: 'V',
     run: () => (store.layout = store.layout === 'board' ? 'table' : 'board'),
   },
-  { id: 'late', group: 'Filters', icon: 'alert', label: 'Show overdue orders', run: () => showView('overdue') },
-  { id: 'urgent', group: 'Filters', icon: 'bolt', label: 'Show high-priority orders', run: () => showView('urgent') },
-  { id: 'week', group: 'Filters', icon: 'cal', label: 'Show orders due this week', run: () => showView('week') },
-  { id: 'clear', group: 'Filters', icon: 'filter', label: 'Clear all filters', run: () => store.clearFilters() },
-  { id: 'keys', group: 'Help', icon: 'key', label: 'Keyboard shortcuts', key: '?', run: () => (ui.shortcuts = true) },
-  { id: 'out', group: 'Account', icon: 'out', label: 'Sign out', run: () => auth.logout('You signed out.') },
 ]);
 
 const items = computed<Item[]>(() => {

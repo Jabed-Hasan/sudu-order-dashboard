@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ordersApi } from '@/api/orders.api';
 import { useOrdersStore } from '@/stores/orders';
 import { useToastStore } from '@/stores/toasts';
@@ -10,10 +10,10 @@ const passed = { ...inQc, status: 'completed' as const, version: 7, priority: nu
 
 /** The list the API returns after the write: the order is there or it is not. */
 function apiReturns(listAfterWrite: typeof inQc[]) {
-  vi.spyOn(ordersApi, 'update').mockResolvedValue({ success: true, message: '', data: passed } as never);
-  vi.spyOn(ordersApi, 'summary').mockResolvedValue({ success: true, message: '', data: null } as never);
-  vi.spyOn(ordersApi, 'changes').mockResolvedValue({ success: true, message: '', data: { marker: '1.1' } } as never);
-  vi.spyOn(ordersApi, 'list').mockResolvedValue({
+  jest.spyOn(ordersApi, 'update').mockResolvedValue({ success: true, message: '', data: passed } as never);
+  jest.spyOn(ordersApi, 'summary').mockResolvedValue({ success: true, message: '', data: null } as never);
+  jest.spyOn(ordersApi, 'changes').mockResolvedValue({ success: true, message: '', data: { marker: '1.1' } } as never);
+  jest.spyOn(ordersApi, 'list').mockResolvedValue({
     success: true,
     message: '',
     data: listAfterWrite,
@@ -25,7 +25,9 @@ function lastToast() {
   return useToastStore().toasts.at(-1)?.message;
 }
 
-beforeEach(() => setActivePinia(createPinia()));
+beforeEach(() => {
+  setActivePinia(createPinia());
+});
 
 describe('orders store, status changes', () => {
   it('says when a passed order leaves the High priority view', async () => {
@@ -52,7 +54,7 @@ describe('orders store, status changes', () => {
 
 describe('orders store, live updates', () => {
   function serverAt(marker: string) {
-    vi.spyOn(ordersApi, 'changes').mockResolvedValue({ success: true, message: '', data: { marker } } as never);
+    jest.spyOn(ordersApi, 'changes').mockResolvedValue({ success: true, message: '', data: { marker } } as never);
   }
 
   it('reloads the list and figures when an order changed elsewhere', async () => {
@@ -60,7 +62,7 @@ describe('orders store, live updates', () => {
     apiReturns([inQc]);
     serverAt('5.40');
     await store.refresh();
-    const list = vi.mocked(ordersApi.list);
+    const list = jest.mocked(ordersApi.list);
     list.mockClear();
 
     serverAt('6.41');
@@ -75,7 +77,7 @@ describe('orders store, live updates', () => {
     apiReturns([inQc]);
     serverAt('5.40');
     await store.refresh();
-    const list = vi.mocked(ordersApi.list);
+    const list = jest.mocked(ordersApi.list);
     list.mockClear();
 
     await store.checkForChanges();
@@ -90,7 +92,7 @@ describe('orders store, live updates', () => {
     serverAt('5.40');
     await store.refresh();
     store.busyIds = new Set([22]);
-    const changes = vi.mocked(ordersApi.changes);
+    const changes = jest.mocked(ordersApi.changes);
     changes.mockClear();
 
     await store.checkForChanges();
