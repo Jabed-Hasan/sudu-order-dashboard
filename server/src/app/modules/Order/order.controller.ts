@@ -40,9 +40,15 @@ const createOrder = async (req: Request, res: Response) => {
   sendResponse(res, { statusCode: StatusCodes.CREATED, message: `Order ${result.orderNo} created.`, data: result });
 };
 
-const updateOrderStatus = async (req: Request, res: Response) => {
-  const result = await OrderService.updateOrderStatus(parseId(req.params.id), req.body, signedInUser(req));
+const updateOrder = async (req: Request, res: Response) => {
+  const result = await OrderService.updateOrder(parseId(req.params.id), req.body, signedInUser(req));
   sendResponse(res, { statusCode: StatusCodes.OK, message: `Order ${result.orderNo} updated.`, data: result });
 };
 
-export const OrderController = { getAllOrders, getOrderSummary, getOrderById, createOrder, updateOrderStatus };
+const deleteOrder = async (req: Request, res: Response) => {
+  const { version } = OrderValidation.deleteQuery.parse(req.query);
+  const result = await OrderService.deleteOrder(parseId(req.params.id), version, signedInUser(req));
+  sendResponse(res, { statusCode: StatusCodes.OK, message: `Order ${result.orderNo} deleted.`, data: result });
+};
+
+export const OrderController = { getAllOrders, getOrderSummary, getOrderById, createOrder, updateOrder, deleteOrder };

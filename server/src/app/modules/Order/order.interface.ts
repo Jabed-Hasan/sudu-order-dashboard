@@ -1,4 +1,4 @@
-import type { OrderSortField, OrderStatus } from '../../../../../shared/orders.js';
+import type { FieldChanges, OpenStatus, OrderEventKind, OrderSortField, OrderStatus } from '../../../../../shared/orders.js';
 
 /** An order as stored, before presentation fields (priority, overdue) are derived. */
 export interface IOrderRecord {
@@ -17,8 +17,11 @@ export interface IOrderRecord {
 
 export interface IOrderEventRecord {
   id: number;
+  kind: OrderEventKind;
   fromStatus: OrderStatus | null;
   toStatus: OrderStatus;
+  changes: FieldChanges | null;
+  note: string | null;
   actor: string | null;
   at: Date;
 }
@@ -26,7 +29,12 @@ export interface IOrderEventRecord {
 export interface IOrderFilters {
   searchTerm?: string;
   status?: OrderStatus;
+  open?: boolean;
   overdue?: boolean;
+  minPriority?: number;
+  minQuantity?: number;
+  dueFrom?: string;
+  dueTo?: string;
 }
 
 export interface IOrderQueryOptions {
@@ -44,22 +52,41 @@ export interface ICreateOrderData {
   dueDate: string;
 }
 
-export interface IStatusChange {
+export type IOrderFields = Partial<ICreateOrderData>;
+
+/**
+ * One write to an order: new detail values, a new status, or both. The write is a
+ * compare-and-set: it applies only while the order still has `expectedVersion`
+ * and `expectedStatus`, the values the service checked its rules against.
+ */
+export interface IOrderUpdate {
   id: number;
-  from: OrderStatus;
-  to: OrderStatus;
   expectedVersion: number;
+  expectedStatus: OrderStatus;
   actorId: number;
   today: string;
+  fields?: IOrderFields;
+  /** Old and new value of each field in `fields`, for the audit trail. */
+  changes?: FieldChanges;
+  status?: { to: OrderStatus; note?: string };
+}
+
+export interface IOrderDelete {
+  id: number;
+  expectedVersion: number;
+  expectedStatus: OrderStatus;
+  actorId: number;
 }
 
 export interface IOrderSummaryRecord {
   total: number;
-  pending: number;
-  inProgress: number;
-  completed: number;
+  byStatus: Partial<Record<OrderStatus, number>>;
   overdue: number;
   dueThisWeek: number;
+  highPriority: number;
+  largeRuns: number;
   unitsInProgress: number;
   completedOnTime: number;
+  /** Open orders due within the chart window; `day` is null for orders already late. */
+  dueSoon: Array<{ day: string | null; status: OpenStatus; count: number }>;
 }

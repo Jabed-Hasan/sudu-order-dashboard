@@ -1,4 +1,13 @@
-import type { OrderSortField } from '../../../../../shared/orders.js';
+import { OPEN_STATUSES, ORDER_STATUSES, type OrderSortField } from '../../../../../shared/orders.js';
+
+/** `'pending', 'in_progress', …` for use inside SQL. Built from constants, never from user input. */
+const sqlList = (values: readonly string[]) => values.map((value) => `'${value}'`).join(', ');
+
+/** SQL condition: the order is still work to do. */
+export const OPEN_STATUS_SQL = `o.status IN (${sqlList(OPEN_STATUSES)})`;
+
+/** SQL condition: the order has not been deleted. Every read applies it. */
+export const LIVE_SQL = 'o.deleted_at IS NULL';
 
 /** Whitelisted SQL for each `sortBy` value: user input selects a key, never raw SQL. Priority is built separately. */
 export const ORDER_SORT_COLUMNS: Record<Exclude<OrderSortField, 'priority'>, string> = {
@@ -7,7 +16,8 @@ export const ORDER_SORT_COLUMNS: Record<Exclude<OrderSortField, 'priority'>, str
   quantity: 'o.quantity',
   productName: 'lower(o.product_name)',
   orderNo: 'o.order_no',
-  status: `CASE o.status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END`,
+  // Life-cycle order: pending first, cancelled last.
+  status: `CASE o.status ${ORDER_STATUSES.map((status, index) => `WHEN '${status}' THEN ${index}`).join(' ')} END`,
 };
 
 /** Columns matched by `searchTerm`. */

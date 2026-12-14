@@ -16,6 +16,9 @@ if (config.corsOrigins.length) app.use(cors({ origin: config.corsOrigins }));
 app.use(express.json({ limit: '10kb' }));
 
 app.use('/api/v1', router);
+// The same routes without the version prefix, matching the paths in the brief (GET/POST /api/orders,
+// PATCH /api/orders/:id). /api/v1 stays canonical, so a future /api/v2 can live beside it.
+app.use('/api', router);
 app.use('/api', notFound);
 app.use(globalErrorHandler);
 
